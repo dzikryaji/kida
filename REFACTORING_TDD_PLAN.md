@@ -22,6 +22,10 @@ The expected result is not “perfect clean architecture.” The result should b
 
 The audit in `APP_ARCHITECTURE.md` rated the current system approximately:
 
+- Accepted human-created baseline commit: `ba775da78666f2a188afe15837d7bd2d67b43cb9` (`docs: add architecture and sequential TDD refactoring plan`).
+- Baseline scope: the two architecture/planning documents only; production source matches parent `ecd14bc1d1ba487acd361cbd82a2952e648b10d9`.
+- Provenance caution: the initial audit observed local app changes that were restored before this baseline. Phase 0 inventory and Phase 1 characterization must reverify affected structural/behavior claims rather than treating the earlier working tree as committed behavior.
+
 | Aspect | Current | Target |
 |---|---:|---:|
 | Product architecture | 7/10 | 8.5/10 |
@@ -122,7 +126,7 @@ These rules apply to humans and AI agents executing this plan.
 ### 4.1 Repository and scope rules
 
 1. Before refactoring, review the existing working tree and prepare it for an intentional human-created baseline commit. Do not silently mix unknown local edits with architecture work.
-2. Work from the canonical `Kida.xcodeproj`/tracked `kida.xcodeproj`. Do not create or modify a second case-variant project.
+2. Work from the canonical Git path `kida.xcodeproj`. A case-insensitive macOS checkout may display it as `Kida.xcodeproj`; do not create or modify a second case-variant project.
 3. One pull request or commit series should have one primary purpose: tests, mechanical move, behavior-preserving extraction, or gap closure.
 4. Do not combine refactoring with a behavior change. If a behavior change is unavoidable, isolate and document it with a failing test first.
 5. Preserve public client/server JSON contracts until cross-stack contract tests explicitly approve a versioned change.
@@ -1257,7 +1261,7 @@ Steps:
 6. After the user commits, verify the actual scope and record the baseline commit SHA/subject in both architecture documents and Phase 0 evidence.
 7. Run and record the unsigned device build.
 8. Confirm `Supporting/Secrets.xcconfig` and server `.env` files are ignored and absent from Git history being introduced.
-9. Mark `Kida.xcodeproj` as canonical and determine whether `Kida 2.xcodeproj` is disposable local state before any removal.
+9. Mark the tracked `kida.xcodeproj` path as canonical and determine whether `Kida 2.xcodeproj` is disposable local state before any removal.
 10. Start a read-only dead-code inventory of duplicate files, analyzer candidates, resources, configuration keys, scripts and dependencies. Do not delete candidates before their behavior and dynamic references are protected.
 11. Write `Refactoring/phase-00/SUMMARY.md`, record gaps and recommendations, and review Phase 1 task changes before Phase 1 begins.
 

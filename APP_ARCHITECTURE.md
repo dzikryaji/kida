@@ -9,9 +9,10 @@ This guide describes the repository as inspected on **2026-08-25** on branch **`
 - Repository: `/Users/dzikryaji/Documents/code/Swift/Kida`
 - Branch created for this snapshot: `current-main`
 - Branch point: `ecd14bc` (`Update team members in README`), also `main` and `origin/main` at inspection time
+- Accepted Phase 0 baseline: `ba775da78666f2a188afe15837d7bd2d67b43cb9` (`docs: add architecture and sequential TDD refactoring plan`), created by the human maintainer
 - Xcode used to verify the app: Xcode 26.6, build 17F113
 - Verification: unsigned Debug build for a generic iOS device succeeded with the iPhoneOS 26.5 SDK
-- Important provenance: the working tree already contained uncommitted app changes before `current-main` was created. This document describes that live working tree, not only commit `ecd14bc`. Commit or otherwise capture the working tree before expecting another machine to reproduce it byte-for-byte.
+- Important provenance: the initial audit observed pre-existing uncommitted app changes. Before the accepted baseline was created, the user directed that unrelated app changes be restored. Commit `ba775da` adds only this guide and `REFACTORING_TDD_PLAN.md`; its production source tree therefore matches parent `ecd14bc`. Claims originating from the earlier live-tree audit must be reverified against this reproducible baseline during characterization and the mandatory final architecture reconciliation.
 
 The code is the final authority when this document and implementation differ. `README.md` is primarily an exploration/design log. `INTEGRATION_NOTES.md` is historical integration guidance and is partially stale because the staged AI types and wiring described there are now present in the live target.
 
@@ -105,7 +106,7 @@ Reproducible compile check:
 
 ```sh
 xcodebuild \
-  -project Kida.xcodeproj \
+  -project kida.xcodeproj \
   -scheme Kida \
   -configuration Debug \
   -sdk iphoneos \
@@ -487,7 +488,7 @@ At documentation time:
 - Xcode discovered one target and one scheme, both `Kida`.
 - An unsigned Debug build for generic iOS using SDK 26.5 completed with `** BUILD SUCCEEDED **`.
 - Xcode emitted a warning that `UIRequiresFullScreen` is deprecated from iOS 26.0.
-- The repository contained 93 tracked files, including 36 tracked Swift files and 4 tracked Python files.
+- The accepted Phase 0 baseline contains 94 tracked files, including 35 tracked Swift files and 4 tracked Python files.
 - Repository disk usage was about 300 MB; bundled SAM model content was about 90 MB and AR USDZ models about 36 MB.
 - The standalone Python safety test did not start under the system Python because Pillow (`PIL`) was absent. Run it from the configured ML environment after installing the matching requirements.
 
