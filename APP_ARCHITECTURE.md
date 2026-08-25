@@ -1,0 +1,494 @@
+# Kida — Complete App Architecture and Replication Guide
+
+> Purpose: give a human or AI enough product, code, runtime, data, configuration, and operational context to understand and recreate the current Kida app without reverse-engineering the repository again.
+
+## 1. Snapshot and source of truth
+
+This guide describes the repository as inspected on **2026-08-25** on branch **`current-main`**.
+
+- Repository: `/Users/dzikryaji/Documents/code/Swift/Kida`
+- Branch created for this snapshot: `current-main`
+- Branch point: `ecd14bc` (`Update team members in README`), also `main` and `origin/main` at inspection time
+- Xcode used to verify the app: Xcode 26.6, build 17F113
+- Verification: unsigned Debug build for a generic iOS device succeeded with the iPhoneOS 26.5 SDK
+- Important provenance: the working tree already contained uncommitted app changes before `current-main` was created. This document describes that live working tree, not only commit `ecd14bc`. Commit or otherwise capture the working tree before expecting another machine to reproduce it byte-for-byte.
+
+The code is the final authority when this document and implementation differ. `README.md` is primarily an exploration/design log. `INTEGRATION_NOTES.md` is historical integration guidance and is partially stale because the staged AI types and wiring described there are now present in the live target.
+
+## 2. Product definition
+
+Kida is a child-oriented iOS augmented-reality app that makes a real-world object appear alive.
+
+The child frames an object in the center camera guide and taps to scan. Kida segments the object, places a billboarded 3D face near it, identifies it with a vision-language model, assigns a safe character personality, and lets the child ask questions by typing or speaking. Answers appear in an AR speech bubble and are spoken with a stable character voice. A scan can be saved to a persistent collection as its original photo and, when the Mac sticker service is available, a transparent die-cut sticker.
+
+Core product promises:
+
+1. Point the camera at an everyday object.
+2. Turn it into one of five character archetypes.
+3. Ask it short, kid-safe, object-grounded questions.
+4. Hear and read its response while its face changes expression.
+5. Save the discovery to a visual collection.
+
+The app currently targets English. Typed input and visible bubble text provide alternatives to speech input/output, but the project has no localization catalog or localized content pipeline.
+
+## 3. System architecture at a glance
+
+```mermaid
+flowchart LR
+    Child[Child] --> UI[SwiftUI views]
+    UI --> VM[ScanViewModel]
+    VM --> AR[ARKit + RealityKit]
+    VM --> SEG[Core ML SAM 2]
+    VM --> VLM[Visual-understanding cascade]
+    VLM --> MAC[Optional Mac Python server]
+    VLM --> GEMINI[Gemini REST fallback]
+    MAC --> MLX[MLX VLM / heuristic card]
+    MAC --> RAG[Local facts + optional Tavily]
+    VM --> AFM[Apple Foundation Models]
+    AFM --> RAG
+    VM --> TTS[ElevenLabs REST + AVAudioPlayer]
+    UI --> ASR[Apple Speech + AVAudioEngine]
+    VM --> DATA[SwiftData + image files]
+    MAC --> STICKER[BiRefNet sticker service]
+    STICKER --> DATA
+```
+
+Architecturally, this is a single iOS application target plus an optional, independently run Mac/Python companion service. There is no separate application backend, user account system, sync service, analytics layer, or remote database.
+
+## 4. Technology stack
+
+| Area | Technology | Current use |
+|---|---|---|
+| Language | Swift 5 language mode | Entire iOS client |
+| UI | SwiftUI | App lifecycle, navigation, scan overlays, chat controls, collection |
+| State | `ObservableObject`/Combine and Observation | `ScanViewModel` uses `@Published`; `CollectionViewModel` uses `@Observable` |
+| Persistence | SwiftData | `ScannedItem` metadata |
+| Files | Foundation `FileManager` | Raw JPEG/PNG and segmented sticker PNG in Documents/ScannedImages |
+| AR | ARKit + RealityKit | Camera session, raycasts, anchors, 3D face/accessories/bubbles |
+| On-device segmentation | Core ML SAM 2.1 Small | Tap-conditioned mask, bounding box, centroid |
+| Alternate segmentation | Vision foreground instance masks | Implemented as `VisionObjectSegmenter`; only used if a caller injects it or `HybridObjectSegmenter` |
+| On-device language model | Apple Foundation Models | Grounded object chat on iOS 26+ |
+| Cloud vision fallback | Gemini Generate Content REST API | Image-to-structured object card |
+| Local vision | Python server + MLX VLM | Qwen3-VL default, with FastVLM and SmolVLM launcher variants |
+| Retrieval | Static JSON/Swift facts + optional Tavily | Scan-time facts and question-time tool retrieval |
+| Speech recognition | Speech + AVFoundation | Live English speech-to-text |
+| Speech synthesis | ElevenLabs REST API | Stable per-object voice; MP3 playback through `AVAudioPlayer` |
+| Sticker generation | BiRefNet through rembg/ONNX or PyTorch | Optional Mac endpoint, transparent cutout + white outline |
+| Assets | USDZ + asset catalogs | Face parts, accessories, icon, splash, sample images |
+| Build | Xcode project, filesystem-synchronized group | One `Kida` app target; no package manager dependencies |
+| Server | Python 3 standard HTTP server | `ThreadingHTTPServer`; base VLM/RAG server itself is dependency-light |
+
+There are no Swift Package Manager packages, CocoaPods, or Carthage dependencies. The Swift target uses Apple frameworks and direct HTTP calls to external APIs.
+
+## 5. Build and platform configuration
+
+The tracked project is named `kida.xcodeproj` in Git; on the default case-insensitive macOS filesystem it appears as `Kida.xcodeproj`. Use the existing project rather than creating a second case-variant.
+
+Key build settings:
+
+- Target and scheme: `Kida`
+- Product: iOS application
+- Bundle identifier: `com.dzikryaji.kida`
+- Marketing/build version: `1.0` / `1`
+- Deployment target: iOS 26.5
+- Device families: iPhone and iPad
+- UI: portrait-only, light color scheme, full-screen request
+- Swift language version: 5.0
+- Default actor isolation: `MainActor`
+- Approachable concurrency and upcoming member-import visibility enabled
+- App `Info.plist`: `Supporting/Info.plist`; automatic plist generation is disabled
+- Debug and Release both inherit `Supporting/Secrets.xcconfig`
+- Source/resource membership: `PBXFileSystemSynchronizedRootGroup` for `Kida/`, so files placed under that directory automatically participate unless excluded
+- Signing team currently stored in project settings; a replicator should select their own Apple Developer team
+
+Reproducible compile check:
+
+```sh
+xcodebuild \
+  -project Kida.xcodeproj \
+  -scheme Kida \
+  -configuration Debug \
+  -sdk iphoneos \
+  -destination 'generic/platform=iOS' \
+  -derivedDataPath /tmp/KidaDerivedData \
+  CODE_SIGNING_ALLOWED=NO \
+  build
+```
+
+Real AR, camera, microphone, Apple Foundation Models, local-network access, and practical performance must be validated on a compatible physical device. A simulator is insufficient for the complete experience.
+
+## 6. Repository map and ownership
+
+```text
+Kida/
+├── KidaApp.swift                  App entry and SwiftData container
+├── AR/
+│   ├── ARViewContainer.swift      SwiftUI ↔ RealityKit bridge and scan tap
+│   ├── CharacterEntityFactory.swift  Live face/accessory/bubble entity factory
+│   ├── BubbleEntityFactory.swift  Older/alternate bubble implementation
+│   ├── FaceEntityFactory.swift    Older/alternate face implementation and AI bridges
+│   └── Model/*.usdz               Face parts and personality accessories
+├── Models/
+│   ├── AIModels.swift             Object card, persona, chat, emotion, voice contracts
+│   ├── KidaModels.swift           Detection/segmentation contracts and coordinate math
+│   ├── ScannedItem.swift          SwiftData entity
+│   └── SAM2_*.mlpackage           Three-stage Core ML SAM 2 models
+├── Repository/
+│   ├── ImageRepository.swift      App-container file persistence
+│   └── ScannedItemRepository.swift SwiftData CRUD and image coordination
+├── Service/
+│   ├── ARPlacementService.swift   Raycast/fallback placement
+│   ├── SAM2ObjectSegmenter.swift  SAM runtime and hybrid wrapper
+│   ├── VisionObjectSegmenter.swift Vision fallback implementation
+│   ├── ObjectIntelligenceServices.swift Mac/Gemini cascade and local facts
+│   ├── FoundationPersonaGenerator.swift Persona policy and grounded AFM chat
+│   ├── ObjectPersonality.swift    Archetype/risk policy and AR bridges
+│   ├── ObjectVoice.swift          ElevenLabs request and audio playback
+│   ├── SpeechRecognitionService.swift Apple ASR lifecycle
+│   ├── StickerService.swift       Mac sticker client
+│   └── supporting factories/loggers/normalizers
+├── View/
+│   ├── RootView.swift             Splash/onboarding/main state machine
+│   ├── ContentView.swift          Scan/Collection tabs
+│   ├── ScanView.swift             Main AR and conversation UI
+│   ├── CollectionView.swift       Persistent grid and deletion
+│   └── overlays/components        Confirmation and collection presentation
+├── ViewModel/
+│   ├── ScanViewModel.swift        Central scan/AI/AR/save orchestrator
+│   └── CollectionViewModel.swift  Collection presentation logic
+└── Assets.xcassets/               App icon, splash and sample assets
+
+Server/
+├── kida_vlm_server.py             HTTP API, safety policy, RAG, VLM process adapter
+├── mlx_vlm_runner.py              MLX CLI adapter and object-card sanitizer
+├── sticker_service.py             BiRefNet cutout, outline, crop and LRU cache
+├── object_facts.json              Server-side curated facts
+├── test_safety_policy.py          Python policy/normalization checks
+├── run_*_server.sh                Qwen/FastVLM/SmolVLM launch profiles
+└── requirements-*.txt             Optional ML/sticker dependency sets
+
+Supporting/
+├── Info.plist                     Permissions and injected runtime configuration
+├── Secrets.example.xcconfig       Safe setup template
+└── Secrets.xcconfig               Local secret values; intentionally gitignored
+
+docs/                              Static promotional webpage/assets
+README.md                          Team exploration and design decisions
+INTEGRATION_NOTES.md               Historical integration notes
+```
+
+## 7. App lifecycle and navigation
+
+`KidaApp` creates a `WindowGroup`, forces light mode, and installs one SwiftData model container for `ScannedItem`.
+
+`RootView` owns a three-state state machine:
+
+1. `splash`: show `SplashScreen` for two seconds.
+2. `onboarding`: shown when `@AppStorage("hasCompletedOnboarding")` is false.
+3. `main`: create `ContentView` with the environment `ModelContext`.
+
+`ContentView` owns one long-lived `ScanViewModel` and two tabs: Scan and Collection. The initial selected tab is currently **Collection**, not Scan. The tab bar hides while a scan is running, an AR object is placed, or collection detail is open.
+
+The collection search and filter buttons are visually present but have empty actions. Repository and view-model search support exists, but it is not wired to those controls.
+
+## 8. Scan-to-character runtime flow
+
+```mermaid
+sequenceDiagram
+    participant U as Child
+    participant V as ScanView/ARView
+    participant VM as ScanViewModel
+    participant S as SAM2
+    participant A as AR placement
+    participant I as VLM cascade
+    participant P as Persona policy
+    participant T as ElevenLabs
+
+    U->>V: Frame object and tap
+    V->>VM: Center point + ARFrame pixel buffer
+    VM->>S: Segment at normalized center point
+    S-->>VM: Mask stats / nil
+    VM->>A: Raycast at mask centroid or center fallback
+    A-->>VM: World anchor
+    VM->>V: Neutral face + thinking bubbles
+    VM->>I: Whole-frame JPEG + center focus hint
+    I-->>VM: ObjectIntelligenceCard + facts
+    VM->>P: Deterministic persona/risk mapping
+    VM->>V: Accessory + expression + greeting bubble
+    VM->>T: Prepare greeting speech
+    T-->>U: Character voice
+```
+
+Detailed behavior:
+
+1. `ARViewContainer` starts `ARWorldTrackingConfiguration`, detects vertical planes, and enables scene reconstruction mesh when supported.
+2. The visible center guide is the target. Any allowed tap starts a scan, but the tap location itself is ignored; the exact center of the AR view is passed to the view model.
+3. The current `ARFrame.capturedImage` is retained as a `UIImage` and as compressed JPEG data for saving.
+4. `SAMAnchorMath` converts the screen point to bottom-left-origin normalized image coordinates.
+5. The default injected segmenter is `SAM2ObjectSegmenter`. It runs three bundled Core ML models: image encoder, point-prompt encoder, and mask decoder. It chooses the highest-scoring mask and derives normalized bounds, centroid and area.
+6. If segmentation fails, placement falls back to the center guide. If it succeeds, the mask centroid becomes the placement screen point.
+7. `ARPlacementService` tries existing vertical plane geometry, then an estimated vertical plane, then places an anchor 0.3 meters along the camera ray.
+8. A neutral face appears immediately. Word-by-word thinking bubbles hide VLM latency.
+9. The whole camera frame is sent for visual understanding with a fixed normalized center focus region. The segmentation crop is not sent to the VLM.
+10. The resolved persona swaps in a personality accessory and one of three face expressions, presents a greeting, and requests speech.
+
+Concurrency/race control is deliberate. `isScanning`, `isUnderstandingObject`, and `placedAnchor` disable extra taps. `faceBuildGeneration` and `personaBuildGeneration` invalidate stale asynchronous work. Bubble tasks are cancelled when a scan is removed or superseded. Prepared TTS also carries a generation number so stale audio is ignored.
+
+### Segmentation nuance
+
+`HybridObjectSegmenter` exists and falls back from SAM 2 to `VisionObjectSegmenter`, but `ScanViewModel` currently defaults to `SAM2ObjectSegmenter()` directly. Therefore the production default scan path does **not** use the Vision fallback claimed in parts of `README.md`. To enable it, inject `HybridObjectSegmenter()` as the initializer default or at construction.
+
+`VisionObjectSegmenter` uses `VNGenerateForegroundInstanceMaskRequest`, scores instances by target proximity/area, and can generate a tinted preview. The live scan requests `includePreview: false` for speed.
+
+## 9. AR character system
+
+The live path uses `CharacterEntityFactory`. A placement anchor owns one entity named `kida.character`; that entity has `BillboardComponent`, so the whole face and bubble continuously face the camera. Its replaceable children are named `face` and `bubble`.
+
+The base face is assembled asynchronously from `eyes.usdz`, a mirrored pair of `eyebrow.usdz`, and `mouth.usdz`. It is cached/prewarmed. Expressions transform the mouth, eyebrows and eye separation. Blinking runs in cancellable per-face tasks.
+
+Personality-to-asset contract:
+
+| Semantic kind | AR enum | USDZ accessory | Typical role |
+|---|---|---|---|
+| `boss` | `.boss` | `round-glasses.usdz` | Authority/status/important tools |
+| `cool` | `.cool` | `square-glasses.usdz` | Play/sport/style/entertainment |
+| `fancy` | `.fancy` | `bowtie.usdz` | Formal/decorative/special objects |
+| `caregiver` | `.caregiver` | `ribbon.usdz` | Soft/comforting/nurturing objects |
+| `cautious` | `.cautious` | `safety-hat.usdz` | Validated high-risk objects |
+
+The rich `Emotion` model contains nine values, but `ObjectPersonality.swift` collapses the live AR output to happy, sad or angry. The VLM prompt is also restricted to those three. Bubble text is a RealityKit text mesh placed on a generated rounded visual with animated opacity/position.
+
+`FaceEntityFactory.swift` and `BubbleEntityFactory.swift` remain in the target as older/alternate implementations. New work should first confirm whether it belongs in the live `CharacterEntityFactory` path to avoid maintaining two rigs.
+
+## 10. Object understanding and persona generation
+
+### Structured contract
+
+`ObjectIntelligenceCard` is the key boundary between vision and character logic. It includes:
+
+- normalized object label, confidence and visual summary;
+- optional child description and function;
+- colors, material, shape, brand and readable text;
+- likely uses and safety notes;
+- independent `riskLevel`, `riskReason` and uncertainty;
+- suggested personality, emotion, voice gender and voice family;
+- sanitized character name.
+
+Decoding is intentionally lenient. Missing identity fields reduce confidence, unknown enums degrade to `nil`, and names/text are length-, character-, prompt-injection-, and unsafe-word filtered.
+
+### Provider cascade
+
+`CascadingVisualUnderstandingProvider` tries providers in this exact order:
+
+1. `MacVLMVisualUnderstandingProvider` when `VLMServerURL` is valid.
+2. `GeminiVisualUnderstandingProvider` when `GeminiAPIKey` is valid.
+
+Unavailable providers are skipped; a failed Mac request falls through to Gemini. If all visual providers fail, scan creation continues with label `object` plus local generic facts.
+
+The client normalizes and resizes the full image to a maximum edge of 896 pixels at JPEG quality 0.76 for object understanding. The Mac request includes detector hints and the fixed guide box. Gemini receives the same image plus a strict JSON prompt and uses temperature 0.15.
+
+### Persona policy
+
+`FoundationPersonaGenerator.makePersona` is deterministic Swift policy, despite the class name. It does not ask the Apple model to invent a scan persona. It:
+
+1. normalizes the label;
+2. resolves risk locally from label plus visible evidence;
+3. maps the object to one of five personality kinds;
+4. forces only validated high risk to cautious/angry/careful;
+5. chooses or sanitizes a character name;
+6. locks a stable gender/family/emotion voice identity;
+7. composes a short greeting and fact list.
+
+Strong local taxonomy matches may override a lazy VLM personality. Contextual risk does not automatically make a character cautious. This separation prevents ordinary items such as forks, cables or unlit candles from being treated like active hazards.
+
+## 11. Conversation, grounding and safety
+
+Typed questions go directly from `ScanView` to `ScanViewModel.sendMessage`. Spoken questions are transcribed into the same text path.
+
+On iOS 26+, normal answers use `LanguageModelSession` from Apple Foundation Models and a generated structured schema. The prompt includes the object card, persona, retrieved facts, and the last four chat turns. Answers are limited to short child-friendly speech and must declare grounding plus used facts.
+
+The model may call `searchObjectFacts` once when supplied context is insufficient. The tool resolves in this order:
+
+1. answer directly from relevant object-card fields;
+2. reuse the per-answer audit cache;
+3. call the Mac `/object/retrieve` endpoint;
+4. fall back to the in-app `ObjectFactStore`.
+
+Responses are rejected or repaired if they are unsafe, ungrounded, cite unsupported facts, exceed constraints, or fail structured decoding. When Apple Foundation Models is unavailable or the pipeline fails, the app returns a deterministic “not sure” deflection rather than fabricating an answer.
+
+Safety has multiple layers:
+
+- hard Swift topic filters for violence, profanity, sexual content, substances, privacy and adult/political topics;
+- deterministic object-safety responses for contextual/high-risk questions;
+- local risk classification that requires visible active-hazard evidence for some high-risk upgrades;
+- VLM output sanitization before it enters grounding;
+- grounding/citation overlap checks after generation;
+- server-side card, fact and search-query sanitization;
+- dangerous objects skip optional Tavily enrichment at scan time.
+
+This is a prototype safety policy, not a substitute for a formal child-safety, privacy, red-team, and legal review before public distribution.
+
+## 12. Speech pipeline
+
+`SpeechRecognitionService` owns `SFSpeechRecognizer`, `AVAudioEngine`, recognition request/task, permission flow, transcript callbacks and audio-session cleanup. The UI starts listening, streams the best transcript into the text field, stops, and automatically sends the final transcript. Microphone or speech denial disables this interaction; typed questions remain available.
+
+`ObjectVoice` calls `https://api.elevenlabs.io/v1/text-to-speech/{voiceID}` with model `eleven_multilingual_v2`. It chooses a concrete voice from the scan-locked gender and initial emotion. Later chat emotions change the face/performance direction but not the character's identity. Each preferred voice has a free-tier-safe fallback. Voice family changes stability and similarity settings.
+
+Returned MP3 bytes play through `AVAudioPlayer` with a spoken-audio playback session that ducks other audio. With no valid ElevenLabs key, speech is a silent no-op. The README mentions `AVSpeechSynthesizer` fallback, but the current `ObjectVoice` implementation does not provide one.
+
+## 13. Persistence and collection
+
+SwiftData stores only metadata:
+
+```text
+ScannedItem
+├── id: UUID (unique)
+├── imagePath: String?
+├── imageSegmentedPath: String?
+├── itemDescription: String
+├── objectName: String
+└── date: Date
+```
+
+Image bytes are stored separately under the app's Documents directory in `ScannedImages/`. `ImageRepository` detects JPEG, PNG, GIF and HEIC signatures for file extensions, saves UUID filenames, and supports load/delete/replace. `ScannedItemRepository` coordinates file operations with SwiftData CRUD.
+
+Saving builds the display name from the normalized object label, builds a description from greeting/facts/visual summary, requests a sticker, inserts the row, saves the model context, and removes the live AR object. A failed sticker does not fail the save: the raw photo is still persisted and becomes the UI fallback.
+
+The collection is newest-first in a two-column grid. Detail supports original/sticker comparison. Long-press deletion removes both files and the SwiftData row.
+
+### Sticker nuance
+
+The current iOS `StickerService` only calls the configured Mac `/object/sticker` endpoint. Although SAM/Vision on-device segmentation exists elsewhere in the app and comments describe an offline fallback, that cutout path is explicitly not wired. `targetBox` and `focusPoint` are accepted but unused. Without a reachable configured Mac sticker backend, `makeSticker` returns `nil` and the collection saves the raw image only.
+
+## 14. Mac companion server
+
+`Server/kida_vlm_server.py` uses `ThreadingHTTPServer` and exposes:
+
+| Method/path | Authentication | Purpose |
+|---|---|---|
+| `GET /health` | none | VLM/fact/Tavily/sticker readiness |
+| `POST /object/understand` | bearer or `X-Kida-Token` when configured | Image + focus hint → sanitized card, facts, questions |
+| `POST /object/retrieve` | same | Question-time local/Tavily facts |
+| `POST /object/sticker` | same | BiRefNet transparent outlined PNG |
+
+The base server can start with the Python standard library. Object understanding follows this sequence:
+
+1. decode the base64 image and detector hint;
+2. if `KIDA_FASTVLM_COMMAND` exists, write temporary image/prompt files and execute it;
+3. otherwise, or on VLM failure, create a heuristic card;
+4. sanitize label, character, risk, personality, voice and arrays;
+5. retrieve curated facts from `object_facts.json`;
+6. optionally add filtered Tavily facts for safe objects;
+7. return camelCase JSON matching Swift `Codable` models.
+
+`mlx_vlm_runner.py` adapts `mlx_vlm.generate`, resizes/exif-normalizes input, handles CLI-version flag differences, recovers full or partial JSON, sanitizes it, and prints one object card. The default launcher uses `mlx-community/Qwen3-VL-4B-Instruct-3bit`; alternate scripts configure Apple FastVLM or SmolVLM.
+
+Sticker generation auto-selects a PyTorch BiRefNet backend when available, otherwise rembg/ONNX. It downsizes, creates alpha, adds a white dilated outline, tight-crops, returns PNG, and keeps a 64-entry in-memory SHA-256 LRU cache. Model warm-up runs in a background thread unless disabled.
+
+## 15. Configuration and secrets
+
+Copy the safe template, then edit the ignored file:
+
+```sh
+cp Supporting/Secrets.example.xcconfig Supporting/Secrets.xcconfig
+```
+
+Client variables:
+
+| Variable | Required for | Behavior when absent |
+|---|---|---|
+| `GEMINI_API_KEY` | Cloud image understanding | Gemini provider skipped |
+| `GEMINI_MODEL_ID` | Gemini model override | Defaults to `gemini-2.5-flash` in code |
+| `ELEVENLABS_API_KEY` | Spoken character audio | Silent TTS |
+| `VLM_SERVER_URL` | Mac vision/retrieval/sticker | Mac provider and sticker skipped |
+| `VLM_SERVER_TOKEN` | Mac endpoint auth | No bearer header if empty |
+| `VLM_SERVER_TIMEOUT` | Mac calls | Code defaults to 15 seconds; sticker uses at least 30 |
+
+For `.xcconfig` HTTP URLs, use `http:/$()/HOST:PORT`; plain `//` starts a comment.
+
+Server variables include `KIDA_VLM_HOST`, `KIDA_VLM_PORT`, `KIDA_VLM_SERVER_TOKEN`, `KIDA_FASTVLM_COMMAND`, `KIDA_FASTVLM_TIMEOUT`, `KIDA_MLX_VLM_MODEL`, `KIDA_MLX_PYTHON`, `KIDA_VLM_SOURCE`, Tavily variables, and sticker backend/model/provider/warm-up variables. The launch script can load Tavily values from `Server/.env*`, `Server/secrets.env`, or `Supporting/Secrets.xcconfig`.
+
+Required usage-description keys are present for camera, microphone, speech recognition and local network. Local-network HTTP is allowed through `NSAllowsArbitraryLoadsInLocalNetworking`.
+
+Security reality: Gemini and ElevenLabs keys are expanded into the app bundle and can be extracted. Restrict quotas/API scope and proxy production traffic before public release. The local server is plain HTTP by default and bearer-token authentication is optional; use a trusted LAN for development or TLS/reverse-proxy protection beyond it. Never commit `Supporting/Secrets.xcconfig` or server `.env` files.
+
+## 16. Naming and code conventions
+
+- Product/user-facing name: **Kida**.
+- Swift types and files use UpperCamelCase; members use lowerCamelCase.
+- Layer directories are singular: `View`, `ViewModel`, `Service`, `Repository`, `Models`, `AR`.
+- Capability protocols use `-ing`/`-Providing`/`-Servicing`: `ObjectSegmenting`, `PersonaGenerating`, `VisualUnderstandingProviding`, `ARPlacementServicing`.
+- Implementations use descriptive technology prefixes: `SAM2ObjectSegmenter`, `VisionObjectSegmenter`, `MacVLMVisualUnderstandingProvider`, `GeminiVisualUnderstandingProvider`.
+- Server code uses Python snake_case; HTTP JSON uses Swift-friendly camelCase.
+- Server environment variables use uppercase `KIDA_...`; client build variables use uppercase names mapped into Pascal/camel Info.plist keys.
+- RealityKit lookup names are stable string contracts (`kida.character`, `face`, `bubble`, named face parts). Treat changes as migrations.
+- Historical casing remains inconsistent in comments/project metadata (`kida`, `Kida`). Avoid adding another target/project or directory that differs only by case.
+- `CharacterEntityFactory` is the active rig. `FaceEntityFactory`/`BubbleEntityFactory` are legacy/alternate code and should be labeled or removed after confirming no desired behavior remains.
+
+## 17. Replication procedure from zero
+
+To reproduce behavior rather than merely copy screens:
+
+1. Create an iOS SwiftUI app with a SwiftData container and iOS 26.5+ target.
+2. Recreate the app state sequence: timed splash → persisted onboarding → two-tab main UI.
+3. Define the data contracts first: detection, segmentation, object card, persona, chat response/message and `ScannedItem`.
+4. Add the three SAM 2 Core ML packages and implement exact coordinate conventions (screen top-left, mask/image bottom-left).
+5. Build an `ARView` bridge, vertical-plane world tracking, center-guide scan trigger, centroid raycast and 0.3 m ray fallback.
+6. Recreate the RealityKit entity graph and preserve USDZ asset names, scales and offsets.
+7. Implement the object-understanding protocol and Mac-first/Gemini-second cascade with identical structured JSON.
+8. Implement label normalization, risk resolution and five-way personality mapping locally; never delegate final safety policy entirely to a VLM.
+9. Add Apple Foundation Models structured grounded chat, the fact-search tool, validation, hard guardrails and deterministic fallback.
+10. Add controlled ASR start/stop/final-send behavior and stable per-scan ElevenLabs voice playback.
+11. Add SwiftData metadata plus Documents-file image storage and coordinated deletion.
+12. Build the optional Python server, preserving its three POST contracts, auth, sanitization, curated facts and heuristic fallback.
+13. Add optional MLX VLM and BiRefNet dependencies only for the server features you need.
+14. Supply plist permissions and secret/config expansion exactly once.
+15. Validate on a physical device across no-key, Mac-only, Gemini-only, offline, denied-permission, segmentation-failure, high-risk and save-without-sticker cases.
+
+Minimum behavioral acceptance checklist:
+
+- first launch shows splash and onboarding; later launches skip onboarding;
+- camera scan cannot be started twice concurrently;
+- object placement works with a SAM centroid and with segmentation failure;
+- no configured VLM still produces a safe generic character;
+- Mac failure falls through to Gemini when configured;
+- high-risk evidence produces cautious/angry behavior, contextual risk does not overreact;
+- unsafe child prompts receive deterministic safe responses;
+- Foundation Model output cannot introduce unsupported facts;
+- speech denial leaves typed chat usable;
+- missing ElevenLabs key leaves text chat usable;
+- save succeeds with raw image when sticker generation is unavailable;
+- deleting a collection item deletes both metadata and stored image files;
+- stale scan/persona/TTS tasks never update a newly placed object.
+
+## 18. Known gaps, contradictions and maintenance risks
+
+These are observations of the current implementation, not hypothetical redesign suggestions:
+
+1. The working tree is not yet captured in a commit, so `current-main` is a branch name plus local modifications rather than a portable immutable snapshot.
+2. The README says SAM has a Vision fallback, but the default `ScanViewModel` injects SAM only. `HybridObjectSegmenter` must be wired for that claim to be true.
+3. README/server comments describe on-device sticker fallback, but the current client has remote-only sticker generation.
+4. README describes `AVSpeechSynthesizer` fallback, but current TTS is ElevenLabs or silence.
+5. Collection search/filter buttons are placeholders even though repository search logic exists.
+6. The initial main tab is Collection; confirm whether product intent is to land on Scan.
+7. The app targets both iPhone and iPad while requesting portrait/full-screen behavior; tablet UX and the deprecated `UIRequiresFullScreen` key need review.
+8. There is no iOS unit/UI test target and no CI configuration. Python safety tests exist but require the ML runner's Pillow dependency; the bare system Python cannot run them without the appropriate environment.
+9. The server uses a development-grade threaded standard-library HTTP stack and in-memory caches. It has no durable cache, rate limiting, observability backend or production process manager.
+10. Direct client-side Gemini and ElevenLabs secrets are unsuitable for a broadly distributed production app.
+11. `INTEGRATION_NOTES.md` still says several AI files are unwired, but the filesystem-synchronized Xcode target now compiles them and `ScanViewModel` calls them.
+12. Duplicate/alternate face and bubble factories increase the chance of editing the wrong implementation.
+13. The app is roughly 300 MB in the repository, dominated by Core ML weights and USDZ assets; cloning, app size and device memory/performance should be monitored.
+14. A full unsigned device build succeeds, but camera/AR/ASR/TTS/VLM/sticker behavior still requires physical-device and service integration testing.
+
+## 19. Verification record
+
+At documentation time:
+
+- Xcode discovered one target and one scheme, both `Kida`.
+- An unsigned Debug build for generic iOS using SDK 26.5 completed with `** BUILD SUCCEEDED **`.
+- Xcode emitted a warning that `UIRequiresFullScreen` is deprecated from iOS 26.0.
+- The repository contained 93 tracked files, including 36 tracked Swift files and 4 tracked Python files.
+- Repository disk usage was about 300 MB; bundled SAM model content was about 90 MB and AR USDZ models about 36 MB.
+- The standalone Python safety test did not start under the system Python because Pillow (`PIL`) was absent. Run it from the configured ML environment after installing the matching requirements.
+
+When behavior changes, update this guide in the same change—especially the provider order, JSON contracts, persona/risk rules, asset-name mappings, persistence schema, required configuration and known-gap list.
