@@ -259,3 +259,12 @@ final class ObjectVoice {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
+
+@MainActor
+protocol ObjectVoicing: AnyObject {
+    func prepareSpeech(_ text: String, emotion: Emotion, persona: ObjectPersona) async -> ObjectVoice.PreparedSpeech?
+    @discardableResult
+    func play(_ preparedSpeech: ObjectVoice.PreparedSpeech?) -> Bool
+}
+
+extension ObjectVoice: ObjectVoicing {}

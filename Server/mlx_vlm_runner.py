@@ -17,9 +17,6 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageOps
-
-
 KNOWN_LABELS = [
     "bottle",
     "cup",
@@ -111,6 +108,10 @@ def run_mlx_generate(args: argparse.Namespace) -> str:
 def prepare_image_for_mlx(image_path: str, temp_dir: Path, max_edge: int) -> str:
     if max_edge <= 0:
         return image_path
+
+    # Keep text/JSON normalization importable in the dependency-light test
+    # environment. Pillow belongs to this image-processing boundary only.
+    from PIL import Image, ImageOps
 
     image = Image.open(image_path)
     image = ImageOps.exif_transpose(image).convert("RGB")

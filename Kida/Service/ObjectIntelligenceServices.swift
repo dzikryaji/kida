@@ -75,9 +75,14 @@ struct MacVLMVisualUnderstandingProvider: VisualUnderstandingProviding {
     }
 
     private let configuration: MacVLMConfiguration?
+    private let transport: any HTTPTransport
 
-    init(configuration: MacVLMConfiguration? = MacVLMConfiguration.load()) {
+    init(
+        configuration: MacVLMConfiguration? = MacVLMConfiguration.load(),
+        transport: any HTTPTransport = URLSession.shared
+    ) {
         self.configuration = configuration
+        self.transport = transport
     }
 
     func makeObjectUnderstanding(for detectedObject: DetectedObject) async throws -> ObjectUnderstandingResult {
@@ -116,7 +121,7 @@ struct MacVLMVisualUnderstandingProvider: VisualUnderstandingProviding {
             )
         )
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await transport.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw MacVLMVisualUnderstandingError.badStatus(-1, "No HTTP response.")
         }
@@ -142,9 +147,14 @@ struct MacObjectQuestionRetrievalProvider: Sendable {
     }
 
     private let configuration: MacVLMConfiguration?
+    private let transport: any HTTPTransport
 
-    init(configuration: MacVLMConfiguration? = MacVLMConfiguration.load()) {
+    init(
+        configuration: MacVLMConfiguration? = MacVLMConfiguration.load(),
+        transport: any HTTPTransport = URLSession.shared
+    ) {
         self.configuration = configuration
+        self.transport = transport
     }
 
     func retrieveFacts(
@@ -176,7 +186,7 @@ struct MacObjectQuestionRetrievalProvider: Sendable {
             )
         )
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await transport.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw MacVLMVisualUnderstandingError.badStatus(-1, "No HTTP response.")
         }
@@ -248,9 +258,14 @@ struct GeminiVisualUnderstandingProvider: VisualUnderstandingProviding {
     }
 
     private let configuration: GeminiConfiguration?
+    private let transport: any HTTPTransport
 
-    init(configuration: GeminiConfiguration? = GeminiConfiguration.load()) {
+    init(
+        configuration: GeminiConfiguration? = GeminiConfiguration.load(),
+        transport: any HTTPTransport = URLSession.shared
+    ) {
         self.configuration = configuration
+        self.transport = transport
     }
 
     func makeObjectUnderstanding(for detectedObject: DetectedObject) async throws -> ObjectUnderstandingResult {
@@ -300,7 +315,7 @@ struct GeminiVisualUnderstandingProvider: VisualUnderstandingProviding {
             )
         )
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await transport.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw GeminiVisualUnderstandingError.badStatus(-1, "No HTTP response.")
         }

@@ -13,9 +13,9 @@ final class CollectionViewModel {
     var items: [ScannedItem] = []
     var errorMessage: String?
 
-    private let repository: ScannedItemRepository
+    private let repository: any ScannedItemStoring
 
-    init(repository: ScannedItemRepository) {
+    init(repository: any ScannedItemStoring) {
         self.repository = repository
         fetchItems()
     }

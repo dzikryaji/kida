@@ -1,0 +1,15 @@
+{
+  "searchQuestion": "What can a cup hold?",
+  "childQuestion": "What does it do?",
+  "objectLabel": "cup",
+  "objectIntelligence": {
+    "primaryLabel": "cup",
+    "confidence": 0.86,
+    "visualSummary": "A blue reusable cup on a table.",
+    "colors": ["blue"],
+    "readableText": [],
+    "likelyUses": ["holding drinks"],
+    "safetyNotes": [],
+    "riskLevel": "none"
+  }
+}

@@ -8,8 +8,27 @@
 
 /* Begin PBXFileReference section */
 		64B4D3AD2FF4A0480014695E /* Kida.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Kida.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000001 /* KidaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KidaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000002 /* KidaUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KidaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C7443D692D2D067D6CC4F722 /* Secrets.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = Secrets.xcconfig; path = Supporting/Secrets.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXContainerItemProxy section */
+		A1000000000000000000000D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 64B4D3A52FF4A0480014695E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 64B4D3AC2FF4A0480014695E;
+			remoteInfo = Kida;
+		};
+		A1000000000000000000000E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 64B4D3A52FF4A0480014695E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 64B4D3AC2FF4A0480014695E;
+			remoteInfo = Kida;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		64B4D3AF2FF4A0480014695E /* Kida */ = {
@@ -17,10 +36,39 @@
 			path = Kida;
 			sourceTree = "<group>";
 		};
+		A10000000000000000000003 /* KidaTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = KidaTests;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000004 /* KidaUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = KidaUITests;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000017 /* Contracts */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Contracts;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		64B4D3AA2FF4A0480014695E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000009 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -34,6 +82,9 @@
 			isa = PBXGroup;
 			children = (
 				64B4D3AF2FF4A0480014695E /* Kida */,
+				A10000000000000000000003 /* KidaTests */,
+				A10000000000000000000004 /* KidaUITests */,
+				A10000000000000000000017 /* Contracts */,
 				64B4D3AE2FF4A0480014695E /* Products */,
 				C7443D692D2D067D6CC4F722 /* Secrets.xcconfig */,
 			);
@@ -43,6 +94,8 @@
 			isa = PBXGroup;
 			children = (
 				64B4D3AD2FF4A0480014695E /* Kida.app */,
+				A10000000000000000000001 /* KidaTests.xctest */,
+				A10000000000000000000002 /* KidaUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -70,6 +123,49 @@
 			productReference = 64B4D3AD2FF4A0480014695E /* Kida.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A1000000000000000000000B /* KidaTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000013 /* Build configuration list for PBXNativeTarget "KidaTests" */;
+			buildPhases = (
+				A10000000000000000000005 /* Sources */,
+				A10000000000000000000006 /* Frameworks */,
+				A10000000000000000000007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A1000000000000000000000F /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000003 /* KidaTests */,
+				A10000000000000000000017 /* Contracts */,
+			);
+			name = KidaTests;
+			productName = KidaTests;
+			productReference = A10000000000000000000001 /* KidaTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A1000000000000000000000C /* KidaUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000016 /* Build configuration list for PBXNativeTarget "KidaUITests" */;
+			buildPhases = (
+				A10000000000000000000008 /* Sources */,
+				A10000000000000000000009 /* Frameworks */,
+				A1000000000000000000000A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000010 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000004 /* KidaUITests */,
+			);
+			name = KidaUITests;
+			productName = KidaUITests;
+			productReference = A10000000000000000000002 /* KidaUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -82,6 +178,14 @@
 				TargetAttributes = {
 					64B4D3AC2FF4A0480014695E = {
 						CreatedOnToolsVersion = 26.6;
+					};
+					A1000000000000000000000B = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = 64B4D3AC2FF4A0480014695E;
+					};
+					A1000000000000000000000C = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = 64B4D3AC2FF4A0480014695E;
 					};
 				};
 			};
@@ -100,12 +204,28 @@
 			projectRoot = "";
 			targets = (
 				64B4D3AC2FF4A0480014695E /* Kida */,
+				A1000000000000000000000B /* KidaTests */,
+				A1000000000000000000000C /* KidaUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		64B4D3AB2FF4A0480014695E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000000A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -122,7 +242,34 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A1000000000000000000000F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 64B4D3AC2FF4A0480014695E /* Kida */;
+			targetProxy = A1000000000000000000000D /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000010 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 64B4D3AC2FF4A0480014695E /* Kida */;
+			targetProxy = A1000000000000000000000E /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		64B4D3B62FF4A0490014695E /* Debug */ = {
@@ -304,6 +451,76 @@
 			};
 			name = Release;
 		};
+		A10000000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dzikryaji.kidaTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kida.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Kida";
+			};
+			name = Debug;
+		};
+		A10000000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dzikryaji.kidaTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kida.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Kida";
+			};
+			name = Release;
+		};
+		A10000000000000000000014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dzikryaji.kidaUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Kida;
+			};
+			name = Debug;
+		};
+		A10000000000000000000015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dzikryaji.kidaUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Kida;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -321,6 +538,24 @@
 			buildConfigurations = (
 				64B4D3B92FF4A0490014695E /* Debug */,
 				64B4D3BA2FF4A0490014695E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000013 /* Build configuration list for PBXNativeTarget "KidaTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000011 /* Debug */,
+				A10000000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000016 /* Build configuration list for PBXNativeTarget "KidaUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000014 /* Debug */,
+				A10000000000000000000015 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

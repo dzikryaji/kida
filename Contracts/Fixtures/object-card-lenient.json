@@ -1,0 +1,16 @@
+{
+  "objectIntelligence": {
+    "primaryLabel": "  Coffee_MUG  ",
+    "confidence": "0.61",
+    "visualSummary": "A fictional mug used to test flexible decoding.",
+    "colors": [],
+    "readableText": [],
+    "likelyUses": [],
+    "safetyNotes": [],
+    "riskLevel": "unknown-future-value",
+    "personality": "unknown-future-value",
+    "emotion": "unknown-future-value",
+    "voiceGender": "unknown-future-value",
+    "voiceFamily": "unknown-future-value"
+  }
+}

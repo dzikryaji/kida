@@ -1,0 +1,17 @@
+{
+  "retrievedFacts": {
+    "label": "cup",
+    "facts": ["Cups can hold drinks."],
+    "safetyNotes": ["Ask an adult for help with hot drinks."],
+    "source": "tavily+local",
+    "sources": [
+      {
+        "title": "Fictional Cup Reference",
+        "url": "https://example.invalid/cup"
+      }
+    ]
+  },
+  "source": "tavily+local",
+  "searchQuestion": "What can a cup hold?",
+  "tavilyConfigured": true
+}

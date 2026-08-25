@@ -1,0 +1,33 @@
+{
+  "objectIntelligence": {
+    "primaryLabel": "cup",
+    "characterName": "Cuppy",
+    "confidence": 0.86,
+    "visualSummary": "A blue reusable cup on a table.",
+    "childDescription": "A cup is a container for drinks.",
+    "functionality": "People use it to hold and drink liquids.",
+    "colors": ["blue"],
+    "material": "plastic",
+    "shape": "cylindrical",
+    "brand": null,
+    "readableText": [],
+    "likelyUses": ["holding drinks"],
+    "safetyNotes": ["Ask an adult before using very hot drinks."],
+    "riskLevel": "none",
+    "riskReason": null,
+    "uncertainty": "low",
+    "personality": "caregiver",
+    "emotion": "happy",
+    "voiceGender": "woman",
+    "voiceFamily": "gentle"
+  },
+  "retrievedFacts": {
+    "label": "cup",
+    "facts": ["Cups can hold drinks."],
+    "safetyNotes": ["Ask an adult for help with hot drinks."],
+    "source": "local",
+    "sources": []
+  },
+  "suggestedQuestions": ["What can a cup hold?"],
+  "source": "local-vlm"
+}

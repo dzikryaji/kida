@@ -6,8 +6,8 @@ Goal: make the current iOS and server state reproducible before changing archite
 
 - [ ] Not started
 - [ ] In progress
-- [x] Validation in progress
-- [ ] Complete
+- [ ] Validation in progress
+- [x] Complete
 - [ ] Blocked (reason recorded)
 
 ## Inputs and preflight
@@ -228,6 +228,6 @@ Validate the Phase 0 exit gate, create the mandatory summary and plan-gap review
 - [x] Summary and plan-versus-reality review exist.
 - [x] No task or phase ran in parallel.
 - [x] Executor did not stage or commit.
-- [ ] Human reviews/signs off the Phase 0 evidence and summary.
-- [ ] User creates the recommended durable Phase 0 execution-record commit and its actual scope/SHA is verified, or explicitly decides how the intentional uncommitted records will be preserved.
-- [ ] Phase 0 is marked Complete and inactive. Phase 1 must not start before these remaining items pass.
+- [x] Human reviews/signs off the Phase 0 evidence and summary through the instruction to run the next phase.
+- [x] User creates the recommended durable Phase 0 execution-record commit and its actual scope/SHA is verified.
+- [x] Phase 0 is marked Complete and inactive. Phase 1 may now be prepared sequentially.

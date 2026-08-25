@@ -1,0 +1,32 @@
+{
+  "objectIntelligence": {
+    "primaryLabel": "object",
+    "characterName": "Dash Object",
+    "confidence": 0.2,
+    "visualSummary": "An object is inside the camera guide.",
+    "childDescription": "It looks like a object.",
+    "functionality": "It has a shape, material, and job as a object.",
+    "colors": [],
+    "material": null,
+    "shape": null,
+    "brand": null,
+    "readableText": [],
+    "likelyUses": [],
+    "safetyNotes": [],
+    "riskLevel": "none",
+    "riskReason": null,
+    "uncertainty": "high",
+    "personality": "caregiver",
+    "emotion": "happy",
+    "voiceGender": "woman",
+    "voiceFamily": "gentle"
+  },
+  "retrievedFacts": {
+    "label": "object",
+    "facts": ["Objects have a shape, material, and job."],
+    "safetyNotes": [],
+    "source": "local"
+  },
+  "suggestedQuestions": [],
+  "source": "heuristic"
+}

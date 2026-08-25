@@ -32,10 +32,12 @@ class ScanViewModel: ObservableObject {
     private let segmenter: ObjectSegmenting
 
     // --- AI: persona (VLM + personality) + chat (Foundation Model) + voice (ElevenLabs) ---
-    private let personaGenerator: PersonaGenerating = FoundationPersonaGenerator()
-    private let understanding: VisualUnderstandingProviding = CascadingVisualUnderstandingProvider()
-    private let stickerService = StickerService()
-    private let voice = ObjectVoice()
+    private let personaGenerator: any PersonaGenerating
+    private let understanding: any VisualUnderstandingProviding
+    private let stickerService: any StickerProviding
+    private let voice: any ObjectVoicing
+    private let clock: any ScanClock
+    private let phraseChooser: any ScanPhraseChoosing
     @Published private(set) var persona: ObjectPersona?
     @Published private(set) var isReplying = false
     @Published private(set) var isUnderstandingObject = false
@@ -54,6 +56,7 @@ class ScanViewModel: ObservableObject {
     private var currentFaceHasPersonalityAccessory = false
     private var faceBuildGeneration = 0
     private var personaBuildGeneration = 0
+    private var scanGeneration = 0
     private var thinkingBubbleTask: Task<Void, Never>?
 
     private let textBubbles = ["Hi im an object", "I can do this", "and do this", "love this"]
@@ -111,16 +114,48 @@ class ScanViewModel: ObservableObject {
         return parts.isEmpty ? "A scanned \(collectionItemName) from Kida." : parts.joined(separator: "\n\n")
     }
 
+    convenience init() {
+        let isRunningUISmokeTest = ProcessInfo.processInfo.arguments.contains("-kida-ui-smoke-test")
+        self.init(
+            placementService: ARPlacementService(),
+            segmenter: SAM2ObjectSegmenter(),
+            personaGenerator: FoundationPersonaGenerator(),
+            understanding: CascadingVisualUnderstandingProvider(),
+            stickerService: StickerService(),
+            voice: ObjectVoice(),
+            clock: SystemScanClock(),
+            phraseChooser: RandomScanPhraseChooser(),
+            prepareCharacter: { await CharacterEntityFactory.preloadBaseFace() },
+            shouldPrepareDependencies: !isRunningUISmokeTest
+        )
+    }
+
     init(
-        placementService: ARPlacementServicing = ARPlacementService(),
-        segmenter: ObjectSegmenting = SAM2ObjectSegmenter()
+        placementService: ARPlacementServicing,
+        segmenter: ObjectSegmenting,
+        personaGenerator: any PersonaGenerating,
+        understanding: any VisualUnderstandingProviding,
+        stickerService: any StickerProviding,
+        voice: any ObjectVoicing,
+        clock: any ScanClock,
+        phraseChooser: any ScanPhraseChoosing,
+        prepareCharacter: @escaping @MainActor @Sendable () async -> Void,
+        shouldPrepareDependencies: Bool = true
     ) {
         self.placementService = placementService
         self.segmenter = segmenter
+        self.personaGenerator = personaGenerator
+        self.understanding = understanding
+        self.stickerService = stickerService
+        self.voice = voice
+        self.clock = clock
+        self.phraseChooser = phraseChooser
         
-        Task {
-            await self.segmenter.prepare()
-            await CharacterEntityFactory.preloadBaseFace()
+        if shouldPrepareDependencies {
+            Task {
+                await self.segmenter.prepare()
+                await prepareCharacter()
+            }
         }
     }
 
@@ -136,6 +171,8 @@ class ScanViewModel: ObservableObject {
     ) {
         guard placedAnchor == nil, !isScanning, !isUnderstandingObject else { return }
 
+        scanGeneration += 1
+        let generation = scanGeneration
         isScanning = true
         capturedImage = Self.image(from: pixelBuffer)
         capturedImageData = capturedImage?.jpegData(compressionQuality: 0.82)
@@ -156,31 +193,37 @@ class ScanViewModel: ObservableObject {
                 includePreview: false
             )
 
-            await MainActor.run {
-                guard let arView else { return }
-                self.capturedSegmentation = segmentation
-
-                // Prefer the segmented object's centroid over the raw tap
-                // point, since that's the actual object the child selected.
-                // Fall back to the tap itself if SAM found nothing there.
-                let anchorScreenPoint: CGPoint
-                if let segmentation {
-                    anchorScreenPoint = SAMAnchorMath.screenPoint(
-                        fromNormalizedPoint: segmentation.centroid,
-                        viewSize: viewSize
-                    )
-                } else {
-                    print("SAM segmentation failed, falling back to center guide point")
-                    anchorScreenPoint = point
-                }
-
-                Task {
-                    await self.resolveAndFinalizePlacement(at: anchorScreenPoint, in: arView)
-                    self.isScanning = false
-                }
-
+            guard generation == self.scanGeneration else { return }
+            guard let arView else {
+                self.isScanning = false
+                return
             }
+            self.capturedSegmentation = segmentation
+
+            // Prefer the segmented object's centroid over the raw tap
+            // point, since that's the actual object the child selected.
+            // Fall back to the tap itself if SAM found nothing there.
+            let anchorScreenPoint: CGPoint
+            if let segmentation {
+                anchorScreenPoint = SAMAnchorMath.screenPoint(
+                    fromNormalizedPoint: segmentation.centroid,
+                    viewSize: viewSize
+                )
+            } else {
+                print("SAM segmentation failed, falling back to center guide point")
+                anchorScreenPoint = point
+            }
+
+            await self.resolveAndFinalizePlacement(at: anchorScreenPoint, in: arView)
+            guard generation == self.scanGeneration else { return }
+            self.isScanning = false
         }
+    }
+
+    /// Invalidates an in-flight segmentation result without changing a placed object.
+    func cancelActiveScan() {
+        scanGeneration += 1
+        isScanning = false
     }
 
     private func resolveAndFinalizePlacement(at screenPoint: CGPoint, in arView: ARView) async {
@@ -210,6 +253,7 @@ class ScanViewModel: ObservableObject {
     }
 
     func removePlacedObject() {
+        cancelActiveScan()
         guard let anchor = placedAnchor else { return }
         faceBuildGeneration += 1
         personaBuildGeneration += 1
@@ -398,10 +442,10 @@ class ScanViewModel: ObservableObject {
         stopThinkingBubbleAnimation()
 
         let generation = personaBuildGeneration
-        let phrases = Self.scanThinkingBubbleFlows.randomElement() ?? Self.scanThinkingBubbleFlows[0]
+        let phrases = phraseChooser.choose(from: Self.scanThinkingBubbleFlows)
         thinkingBubbleTask = Task { [weak self, weak anchor] in
             if delay > 0 {
-                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                await self?.clock.sleep(for: delay)
             }
 
             var index = 0
@@ -431,7 +475,7 @@ class ScanViewModel: ObservableObject {
         stopThinkingBubbleAnimation()
 
         let generation = personaBuildGeneration
-        let phrases = Self.replyThinkingBubbleFlows.randomElement() ?? Self.replyThinkingBubbleFlows[0]
+        let phrases = phraseChooser.choose(from: Self.replyThinkingBubbleFlows)
         thinkingBubbleTask = Task { [weak self, weak anchor] in
             var index = 0
             guard let self,
@@ -547,11 +591,11 @@ class ScanViewModel: ObservableObject {
             else { return false }
 
             replaceBubbleInstantly(labeled: frame, to: anchor)
-            try? await Task.sleep(nanoseconds: UInt64(frameDelay * 1_000_000_000))
+            await clock.sleep(for: frameDelay)
             guard !Task.isCancelled else { return false }
         }
 
-        try? await Task.sleep(nanoseconds: UInt64(holdDelay * 1_000_000_000))
+        await clock.sleep(for: holdDelay)
         return !Task.isCancelled
             && anchor === placedAnchor
             && generation == personaBuildGeneration
@@ -723,7 +767,7 @@ class ScanViewModel: ObservableObject {
         else { return }
 
         replaceBubbleInstantly(labeled: "TRANSFORM!!!", to: anchor)
-        try? await Task.sleep(nanoseconds: 750_000_000)
+        await clock.sleep(for: 0.75)
 
         guard anchor === placedAnchor,
               transformGeneration == personaBuildGeneration
@@ -834,7 +878,7 @@ class ScanViewModel: ObservableObject {
             AIDebugLogger.trace("Reply found bubble", "AHA! Found It!")
 
             async let preparedSpeech = self.voice.prepareSpeech(reply.text, emotion: reply.emotion, persona: persona)
-            try? await Task.sleep(nanoseconds: 1_350_000_000)
+            await self.clock.sleep(for: 1.35)
             let speech = await preparedSpeech
 
             guard responseGeneration == self.personaBuildGeneration,

@@ -1,5 +1,9 @@
 import UIKit
 
+protocol StickerProviding {
+    func makeSticker(from image: UIImage, targetBox: CGRect?, focusPoint: CGPoint?) async -> UIImage?
+}
+
 /// Turns a photo into a die-cut sticker via the Mac server (BiRefNet).
 ///
 /// NOTE: the on-device cutout (Apple Vision / SAM 2) path is intentionally NOT wired on this
@@ -11,7 +15,7 @@ import UIKit
 /// ```swift
 /// let sticker = await StickerService().makeSticker(from: photo)   // UIImage? on transparency
 /// ```
-final class StickerService {
+final class StickerService: StickerProviding {
     private let remote: RemoteStickerProvider
 
     init(remoteConfiguration: MacVLMConfiguration? = MacVLMConfiguration.load()) {

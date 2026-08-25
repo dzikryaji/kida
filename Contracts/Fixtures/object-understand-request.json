@@ -1,0 +1,19 @@
+{
+  "image": {
+    "mimeType": "image/jpeg",
+    "data": "ZmljdGlvbmFsLWZyYW1l"
+  },
+  "detector": {
+    "label": "cup",
+    "confidence": 0.75,
+    "alternatives": ["mug"],
+    "visualContext": "A fictional object centered in the guide.",
+    "focusRegion": {
+      "x": 0.32,
+      "y": 0.32,
+      "width": 0.36,
+      "height": 0.36,
+      "description": "fixed center guide"
+    }
+  }
+}

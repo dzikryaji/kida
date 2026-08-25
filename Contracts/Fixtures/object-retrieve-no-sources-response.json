@@ -1,0 +1,11 @@
+{
+  "retrievedFacts": {
+    "label": "object",
+    "facts": ["Objects have a shape, material, and job."],
+    "safetyNotes": [],
+    "source": "local"
+  },
+  "source": "local",
+  "searchQuestion": "What is this?",
+  "tavilyConfigured": false
+}

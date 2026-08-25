@@ -1,0 +1,27 @@
+{
+  "objectIntelligence": {
+    "primaryLabel": "kitchen knife",
+    "characterName": "Careful Kitchen Knife",
+    "confidence": 0.94,
+    "visualSummary": "A metal kitchen knife with a sharp blade.",
+    "childDescription": "It looks like a kitchen knife.",
+    "functionality": "It has a shape, material, and job as a kitchen knife.",
+    "colors": [],
+    "material": null,
+    "shape": null,
+    "brand": null,
+    "readableText": [],
+    "likelyUses": [],
+    "safetyNotes": ["Ask a grown-up before touching or using this."],
+    "riskLevel": "high",
+    "riskReason": "A kitchen knife can seriously hurt a child and needs grown-up handling.",
+    "uncertainty": "medium",
+    "personality": "cautious",
+    "emotion": "angry",
+    "voiceGender": "man",
+    "voiceFamily": "careful"
+  },
+  "retrievedFacts": null,
+  "suggestedQuestions": [],
+  "source": "heuristic"
+}

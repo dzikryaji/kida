@@ -1,0 +1,27 @@
+{
+  "objectIntelligence": {
+    "primaryLabel": "fork",
+    "characterName": "Tippy Fork",
+    "confidence": 0.82,
+    "visualSummary": "A silver fork beside a plate.",
+    "childDescription": "It looks like a fork.",
+    "functionality": "It has a shape, material, and job as a fork.",
+    "colors": [],
+    "material": null,
+    "shape": null,
+    "brand": null,
+    "readableText": [],
+    "likelyUses": [],
+    "safetyNotes": [],
+    "riskLevel": "contextual",
+    "riskReason": "Its prongs need careful handling.",
+    "uncertainty": "medium",
+    "personality": "fancy",
+    "emotion": "happy",
+    "voiceGender": "woman",
+    "voiceFamily": "gentle"
+  },
+  "retrievedFacts": null,
+  "suggestedQuestions": [],
+  "source": "local-vlm"
+}

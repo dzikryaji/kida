@@ -10,6 +10,8 @@ This guide describes the repository as inspected on **2026-08-25** on branch **`
 - Branch created for this snapshot: `current-main`
 - Branch point: `ecd14bc` (`Update team members in README`), also `main` and `origin/main` at inspection time
 - Accepted Phase 0 baseline: `ba775da78666f2a188afe15837d7bd2d67b43cb9` (`docs: add architecture and sequential TDD refactoring plan`), created by the human maintainer
+- Verified Phase 0 execution checkpoint: `9ada58a071d65ebdfe55ae71e45eaa7034e2dd49` (`chore: record phase 0 baseline verification`)
+- Phase 1 state: test targets, dependency seams, shared fixtures, and verification records are present in the working tree and await the required human-created checkpoint
 - Xcode used to verify the app: Xcode 26.6, build 17F113
 - Verification: unsigned Debug build for a generic iOS device succeeded with the iPhoneOS 26.5 SDK
 - Important provenance: the initial audit observed pre-existing uncommitted app changes. Before the accepted baseline was created, the user directed that unrelated app changes be restored. Commit `ba775da` adds only this guide and `REFACTORING_TDD_PLAN.md`; its production source tree therefore matches parent `ecd14bc`. Claims originating from the earlier live-tree audit must be reverified against this reproducible baseline during characterization and the mandatory final architecture reconciliation.
@@ -76,8 +78,9 @@ Architecturally, this is a single iOS application target plus an optional, indep
 | Speech synthesis | ElevenLabs REST API | Stable per-object voice; MP3 playback through `AVAudioPlayer` |
 | Sticker generation | BiRefNet through rembg/ONNX or PyTorch | Optional Mac endpoint, transparent cutout + white outline |
 | Assets | USDZ + asset catalogs | Face parts, accessories, icon, splash, sample images |
-| Build | Xcode project, filesystem-synchronized group | One `Kida` app target; no package manager dependencies |
+| Build/test | Xcode project, filesystem-synchronized groups, Swift Testing, XCTest/XCUITest | `Kida`, `KidaTests`, and `KidaUITests`; no package manager dependencies |
 | Server | Python 3 standard HTTP server | `ThreadingHTTPServer`; base VLM/RAG server itself is dependency-light |
+| Server tests | pytest + shared JSON fixtures | Pure policy/contract tests and patched ephemeral-loopback API tests |
 
 There are no Swift Package Manager packages, CocoaPods, or Carthage dependencies. The Swift target uses Apple frameworks and direct HTTP calls to external APIs.
 
@@ -87,7 +90,7 @@ The tracked project is named `kida.xcodeproj` in Git; on the default case-insens
 
 Key build settings:
 
-- Target and scheme: `Kida`
+- Targets: `Kida`, `KidaTests`, and `KidaUITests`; generated scheme: `Kida`
 - Product: iOS application
 - Bundle identifier: `com.dzikryaji.kida`
 - Marketing/build version: `1.0` / `1`
@@ -142,6 +145,8 @@ Kida/
 │   ├── SAM2ObjectSegmenter.swift  SAM runtime and hybrid wrapper
 │   ├── VisionObjectSegmenter.swift Vision fallback implementation
 │   ├── ObjectIntelligenceServices.swift Mac/Gemini cascade and local facts
+│   ├── HTTPTransport.swift         Injectable HTTP boundary
+│   ├── ScanTiming.swift            Injectable clock and phrase choice
 │   ├── FoundationPersonaGenerator.swift Persona policy and grounded AFM chat
 │   ├── ObjectPersonality.swift    Archetype/risk policy and AR bridges
 │   ├── ObjectVoice.swift          ElevenLabs request and audio playback
@@ -164,7 +169,8 @@ Server/
 ├── mlx_vlm_runner.py              MLX CLI adapter and object-card sanitizer
 ├── sticker_service.py             BiRefNet cutout, outline, crop and LRU cache
 ├── object_facts.json              Server-side curated facts
-├── test_safety_policy.py          Python policy/normalization checks
+├── tests/                         pytest policy, HTTP and contract characterization
+├── requirements-dev.txt           Test-only pytest/coverage dependencies
 ├── run_*_server.sh                Qwen/FastVLM/SmolVLM launch profiles
 └── requirements-*.txt             Optional ML/sticker dependency sets
 
@@ -176,6 +182,11 @@ Supporting/
 docs/                              Static promotional webpage/assets
 README.md                          Team exploration and design decisions
 INTEGRATION_NOTES.md               Historical integration notes
+Contracts/Fixtures/                Fictional shared client/server JSON contracts
+KidaTests/                         Swift domain, contract and orchestration tests
+KidaUITests/                       Permission-independent launch/navigation smoke test
+TESTING.md                         Reproducible local Phase 1 verification gate
+Refactoring/                       Sequential execution state, evidence and audits
 ```
 
 ## 7. App lifecycle and navigation
@@ -185,7 +196,7 @@ INTEGRATION_NOTES.md               Historical integration notes
 `RootView` owns a three-state state machine:
 
 1. `splash`: show `SplashScreen` for two seconds.
-2. `onboarding`: shown when `@AppStorage("hasCompletedOnboarding")` is false.
+2. `onboarding`: shown after the splash on every current launch; no completion value is persisted.
 3. `main`: create `ContentView` with the environment `ModelContext`.
 
 `ContentView` owns one long-lived `ScanViewModel` and two tabs: Scan and Collection. The initial selected tab is currently **Collection**, not Scan. The tab bar hides while a scan is running, an AR object is placed, or collection detail is open.
@@ -424,14 +435,14 @@ Security reality: Gemini and ElevenLabs keys are expanded into the app bundle an
 - Server environment variables use uppercase `KIDA_...`; client build variables use uppercase names mapped into Pascal/camel Info.plist keys.
 - RealityKit lookup names are stable string contracts (`kida.character`, `face`, `bubble`, named face parts). Treat changes as migrations.
 - Historical casing remains inconsistent in comments/project metadata (`kida`, `Kida`). Avoid adding another target/project or directory that differs only by case.
-- `CharacterEntityFactory` is the active rig. `FaceEntityFactory`/`BubbleEntityFactory` are legacy/alternate code and should be labeled or removed after confirming no desired behavior remains.
+- `CharacterEntityFactory` is the active rig. The separate `FaceEntityFactory.swift`/`BubbleEntityFactory.swift` files are comment-only history; live compatibility names are typealiases in `CharacterEntityFactory.swift`. Remove the comment-only files only through the recorded dead-code proof.
 
 ## 17. Replication procedure from zero
 
 To reproduce behavior rather than merely copy screens:
 
 1. Create an iOS SwiftUI app with a SwiftData container and iOS 26.5+ target.
-2. Recreate the app state sequence: timed splash → persisted onboarding → two-tab main UI.
+2. Recreate the current app state sequence: timed splash → onboarding on every launch → two-tab main UI. Persisting onboarding is a known product gap, not current behavior.
 3. Define the data contracts first: detection, segmentation, object card, persona, chat response/message and `ScannedItem`.
 4. Add the three SAM 2 Core ML packages and implement exact coordinate conventions (screen top-left, mask/image bottom-left).
 5. Build an `ARView` bridge, vertical-plane world tracking, center-guide scan trigger, centroid raycast and 0.3 m ray fallback.
@@ -444,11 +455,12 @@ To reproduce behavior rather than merely copy screens:
 12. Build the optional Python server, preserving its three POST contracts, auth, sanitization, curated facts and heuristic fallback.
 13. Add optional MLX VLM and BiRefNet dependencies only for the server features you need.
 14. Supply plist permissions and secret/config expansion exactly once.
-15. Validate on a physical device across no-key, Mac-only, Gemini-only, offline, denied-permission, segmentation-failure, high-risk and save-without-sticker cases.
+15. Recreate the shared fixtures and dependency-light pytest, Swift unit, and UI smoke gates described in `TESTING.md`.
+16. Validate on a physical device across no-key, Mac-only, Gemini-only, offline, denied-permission, segmentation-failure, high-risk and save-without-sticker cases.
 
 Minimum behavioral acceptance checklist:
 
-- first launch shows splash and onboarding; later launches skip onboarding;
+- every current launch shows splash and onboarding; a future persisted-onboarding change requires its own failing test and approval;
 - camera scan cannot be started twice concurrently;
 - object placement works with a SAM centroid and with segmentation failure;
 - no configured VLM still produces a safe generic character;
@@ -466,30 +478,34 @@ Minimum behavioral acceptance checklist:
 
 These are observations of the current implementation, not hypothetical redesign suggestions:
 
-1. The working tree is not yet captured in a commit, so `current-main` is a branch name plus local modifications rather than a portable immutable snapshot.
+1. Phase 1 is not yet captured in its required human-created commit, so its working-tree test/seam additions are not yet a portable immutable snapshot.
 2. The README says SAM has a Vision fallback, but the default `ScanViewModel` injects SAM only. `HybridObjectSegmenter` must be wired for that claim to be true.
 3. README/server comments describe on-device sticker fallback, but the current client has remote-only sticker generation.
 4. README describes `AVSpeechSynthesizer` fallback, but current TTS is ElevenLabs or silence.
 5. Collection search/filter buttons are placeholders even though repository search logic exists.
 6. The initial main tab is Collection; confirm whether product intent is to land on Scan.
 7. The app targets both iPhone and iPad while requesting portrait/full-screen behavior; tablet UX and the deprecated `UIRequiresFullScreen` key need review.
-8. There is no iOS unit/UI test target and no CI configuration. Python safety tests exist but require the ML runner's Pillow dependency; the bare system Python cannot run them without the appropriate environment.
+8. Local iOS unit/UI and dependency-light Python gates now exist, but no hosted CI workflow enforces them yet.
 9. The server uses a development-grade threaded standard-library HTTP stack and in-memory caches. It has no durable cache, rate limiting, observability backend or production process manager.
 10. Direct client-side Gemini and ElevenLabs secrets are unsuitable for a broadly distributed production app.
 11. `INTEGRATION_NOTES.md` still says several AI files are unwired, but the filesystem-synchronized Xcode target now compiles them and `ScanViewModel` calls them.
 12. Duplicate/alternate face and bubble factories increase the chance of editing the wrong implementation.
 13. The app is roughly 300 MB in the repository, dominated by Core ML weights and USDZ assets; cloning, app size and device memory/performance should be monitored.
 14. A full unsigned device build succeeds, but camera/AR/ASR/TTS/VLM/sticker behavior still requires physical-device and service integration testing.
+15. Onboarding completion is not persisted, despite the earlier guide/acceptance claim that later launches skip it.
+16. Swift 6 migration is blocked by recorded SAM2 model/helper isolation warnings, Vision `CVPixelBuffer` Sendable/await warnings, and `AIDebugLogger` isolation warnings.
+17. The current heuristic server response uses the grammatically incorrect phrases “a object” and “as a object”; contract fixtures preserve this until a lower-priority gap test approves correction.
 
 ## 19. Verification record
 
 At documentation time:
 
-- Xcode discovered one target and one scheme, both `Kida`.
+- Xcode discovers three targets (`Kida`, `KidaTests`, `KidaUITests`) and one generated `Kida` scheme.
 - An unsigned Debug build for generic iOS using SDK 26.5 completed with `** BUILD SUCCEEDED **`.
-- Xcode emitted a warning that `UIRequiresFullScreen` is deprecated from iOS 26.0.
-- The accepted Phase 0 baseline contains 94 tracked files, including 35 tracked Swift files and 4 tracked Python files.
+- The Phase 1 local gate passes 27 Python tests, 21 Swift unit/contract tests, one XCUITest navigation smoke test, and the unsigned generic-iOS build.
+- Xcode emits the recorded concurrency warnings plus the `UIRequiresFullScreen` iOS 26 deprecation warning; none is suppressed.
+- The pending Phase 1 snapshot contains 132 tracked-or-intended files on disk, including 48 Swift and 7 Python files. Phase 0 remains the last immutable checkpoint until the human commit.
 - Repository disk usage was about 300 MB; bundled SAM model content was about 90 MB and AR USDZ models about 36 MB.
-- The standalone Python safety test did not start under the system Python because Pillow (`PIL`) was absent. Run it from the configured ML environment after installing the matching requirements.
+- The structured Python suite collects without Pillow or ML dependencies because Pillow is imported only at the image-processing boundary; follow `TESTING.md` using `Server/requirements-dev.txt`.
 
 When behavior changes, update this guide in the same change—especially the provider order, JSON contracts, persona/risk rules, asset-name mappings, persistence schema, required configuration and known-gap list.
