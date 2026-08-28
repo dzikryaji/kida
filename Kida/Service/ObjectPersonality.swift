@@ -82,13 +82,7 @@ enum PersonalityKind: String, Codable, CaseIterable, Sendable {
     /// Stable voice family chosen at scan time. Swift maps gender + emotion to concrete IDs;
     /// family keeps the character direction consistent without exposing provider voice IDs.
     var defaultVoiceFamily: VoiceFamily {
-        switch self {
-        case .boss: return .confident
-        case .cool: return .bright
-        case .fancy: return .gentle
-        case .caregiver: return .gentle
-        case .cautious: return .careful
-        }
+        PersonalityPolicy.defaultVoiceFamily(for: self)
     }
 }
 
@@ -101,55 +95,22 @@ enum PersonalityMapper {
         label: String,
         riskLevel: ObjectRiskLevel
     ) -> PersonalityKind {
-        if riskLevel == .high { return .cautious }
-        if let mapped = explicitMapFromLabel(label) { return mapped }
-        return suggested ?? .cool
+        PersonalityPolicy.resolve(suggested: suggested, label: label, riskLevel: riskLevel)
     }
 
     /// Keyword fallback when the VLM didn't classify (deterministic, per the design doc).
     static func mapFromLabel(_ label: String) -> PersonalityKind {
-        if resolvedRiskLevel(suggested: nil, label: label) == .high { return .cautious }
-        if let mapped = explicitMapFromLabel(label) { return mapped }
-        return .cool   // friendly, low-stakes default
+        PersonalityPolicy.fallbackPersonality(for: label)
     }
 
     /// Strong taxonomy hits override the VLM when it lazily returns `.cool`.
     /// Unknown/ambiguous labels still let the VLM suggestion win.
     static func explicitMapFromLabel(_ label: String) -> PersonalityKind? {
-        let text = label.lowercased()
-        if contains(text, bossWords) { return .boss }
-        if contains(text, coolWords) { return .cool }
-        if contains(text, caregiverWords) { return .caregiver }
-        if contains(text, fancyWords) { return .fancy }
-        return nil
+        PersonalityPolicy.explicitPersonality(for: label)
     }
 
-    /// Resolve the VLM's structured risk suggestion against a conservative local policy.
-    /// Generic safety notes are intentionally excluded: advice is not hazard evidence.
-    static func resolvedRiskLevel(
-        suggested: ObjectRiskLevel?,
-        label: String,
-        evidence: [String] = []
-    ) -> ObjectRiskLevel {
-        let labelText = label.lowercased()
-        let evidenceText = evidence.joined(separator: " ").lowercased()
-        let hasActiveHazard = contains(evidenceText, activeHighRiskEvidence)
-
-        if contains(labelText, highRiskWords) {
-            let canDowngrade = contains(labelText, downgradableHighRiskWords)
-                && contains(labelText, lowRiskQualifiers)
-                && !hasActiveHazard
-            return canDowngrade ? .contextual : .high
-        }
-
-        if suggested == .high, hasActiveHazard {
-            return .high
-        }
-
-        if contains(labelText, contextualRiskWords) || suggested == .contextual || suggested == .high {
-            return .contextual
-        }
-        return .none
+    static func resolvedRiskLevel(suggested: ObjectRiskLevel?, label: String, evidence: [String] = []) -> ObjectRiskLevel {
+        ObjectRiskPolicy.resolve(suggested: suggested, label: label, evidence: evidence)
     }
 
     static func isHighRisk(
@@ -157,75 +118,9 @@ enum PersonalityMapper {
         suggested: ObjectRiskLevel? = nil,
         evidence: [String] = []
     ) -> Bool {
-        resolvedRiskLevel(suggested: suggested, label: label, evidence: evidence) == .high
+        ObjectRiskPolicy.isHighRisk(label: label, suggested: suggested, evidence: evidence)
     }
 
-    private static func contains(_ text: String, _ terms: [String]) -> Bool {
-        let words = Set(text.split { !$0.isLetter && !$0.isNumber }.map(String.init))
-        return terms.contains { rawTerm in
-            let term = rawTerm.lowercased()
-            if term.contains(" ") {
-                return text.contains(term)
-            }
-            return wordVariants(for: term).contains { words.contains($0) }
-        }
-    }
-
-    private static func wordVariants(for term: String) -> [String] {
-        var variants = [term, "\(term)s"]
-        if term.hasSuffix("s") || term.hasSuffix("x") || term.hasSuffix("ch") {
-            variants.append("\(term)es")
-        }
-        if term == "knife" {
-            variants.append("knives")
-        }
-        return variants
-    }
-
-    static let highRiskWords = [
-        "knife", "scissor", "blade", "razor", "stove", "oven", "outlet", "socket",
-        "lighter", "medicine", "pill", "syringe", "needle", "chemical cleaner", "bleach",
-        "poison", "toxic chemical", "firearm", "gun", "weapon", "saw", "power drill",
-        "broken glass", "glass shard", "shard",
-    ]
-    static let contextualRiskWords = [
-        "fork", "tine", "prong", "kettle", "pan", "pot", "toaster", "microwave",
-        "iron", "heater", "candle", "match", "drill", "hammer", "screwdriver", "nail",
-        "tool", "plug", "cord", "battery", "wire", "cable", "electric", "electrical",
-        "detergent", "cleaner", "spray", "aerosol",
-    ]
-    static let activeHighRiskEvidence = [
-        "visible flame", "open flame", "lit candle", "is burning", "currently burning",
-        "boiling", "steaming", "glowing hot", "exposed wire", "exposed wiring",
-        "sparking", "leaking chemical", "spilled chemical", "broken into shards",
-    ]
-    static let downgradableHighRiskWords = [
-        "knife", "scissor", "gun", "weapon", "saw", "power drill",
-    ]
-    static let lowRiskQualifiers = [
-        "toy", "pretend", "costume prop", "display prop", "child safe", "child-safe",
-        "safety scissor", "butter knife", "training knife",
-    ]
-    static let coolWords = [
-        "ball", "skateboard", "sneaker", "shoe", "headphone", "earbud", "sunglass",
-        "bicycle", "bike", "scooter", "controller", "sport", "guitar", "cap",
-        "game", "toy car", "frisbee",
-    ]
-    static let caregiverWords = [
-        "pillow", "blanket", "plush", "stuffed", "teddy", "doll", "toy", "teapot",
-        "tissue", "tissue box", "cushion", "mug", "flower", "bear", "bunny", "baby",
-        "baby bottle", "soft",
-    ]
-    static let fancyWords = [
-        "perfume", "wine", "champagne", "vase", "frame", "jewel", "ring", "necklace",
-        "crystal", "trophy", "medal", "bow tie", "watch", "photo", "glassware",
-        "tableware", "decorative", "fork", "spoon", "plate", "cutlery", "utensil",
-    ]
-    static let bossWords = [
-        "money", "cash", "wallet", "credit card", "coin", "safe", "piggy", "remote",
-        "key", "calculator", "book", "clock", "phone", "laptop", "computer", "tablet",
-        "badge", "card",
-    ]
 
     #if DEBUG
     /// ponytail: one runnable check for the mapper. Call from a test or SwiftUI preview.
@@ -280,7 +175,7 @@ extension PersonalityKind {
 extension Emotion {
     /// Collapses the 9 emotions to the AR face's 3 expressions.
     var faceExpression: FaceEntityFactory.Expression {
-        switch self {
+        switch PersonalityPolicy.faceEmotion(for: self) {
         case .angry: return .angry
         case .sad: return .sad
         default: return .happy
@@ -300,7 +195,6 @@ extension Emotion {
 extension VoiceGender {
     /// Launch-stable fallback so an object keeps the same gender when VLM does not choose one.
     static func stableDefault(for label: String) -> VoiceGender {
-        let seed = label.lowercased().unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
-        return seed % 2 == 0 ? .woman : .man
+        PersonalityPolicy.stableVoiceGender(for: label)
     }
 }

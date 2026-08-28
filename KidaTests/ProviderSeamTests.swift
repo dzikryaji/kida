@@ -57,10 +57,11 @@ struct ProviderSeamTests {
         )
         let provider = MacVLMVisualUnderstandingProvider(configuration: configuration, transport: transport)
         var detected = makeDetectedObject()
-        detected.capturedImage = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { context in
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { context in
             UIColor.blue.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
         }
+        detected.capturedImage = CapturedImagePayload(image: image)
 
         let result = try await provider.makeObjectUnderstanding(for: detected)
 

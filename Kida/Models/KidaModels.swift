@@ -1,11 +1,11 @@
 import Foundation
-import UIKit
+import CoreGraphics
 
 struct DetectedObject: Identifiable, @unchecked Sendable {
     let id = UUID()
     var label: String
     var confidence: Float
-    var capturedImage: UIImage?
+    var capturedImage: CapturedImagePayload?
     var boundingBox: CGRect?
     var segmentation: ObjectSegmentation?
     var alternatives: [String]
@@ -20,7 +20,7 @@ struct ObjectSegmentation: @unchecked Sendable {
     var areaFraction: Float
     var selectedInstanceIndex: Int
     var instanceCount: Int
-    var maskPreviewImage: UIImage?
+    var maskPreviewImage: CapturedImagePayload?
 }
 //
 //struct FaceVisualStyle: @unchecked Sendable {

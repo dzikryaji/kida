@@ -13,7 +13,7 @@ enum ObjectLabelNormalizer {
         (["chair", "seat", "stool"], "chair"),
         (["potted plant", "houseplant", "plant", "flowerpot"], "plant"),
         (["backpack", "bag", "handbag", "purse"], "bag"),
-        (["toy", "doll", "teddy", "figurine"], "toy"),
+        (["toy", "doll", "teddy", "figurine", "plush"], "toy"),
         (["table", "desk"], "table"),
         (["laptop", "computer", "notebook computer"], "laptop"),
         (["phone", "mobile phone", "cellular telephone", "smartphone"], "phone"),
@@ -21,7 +21,10 @@ enum ObjectLabelNormalizer {
     ]
 
     nonisolated static func normalize(_ identifier: String) -> String {
-        let lowercased = identifier.lowercased()
+        let lowercased = identifier
+            .lowercased()
+            .replacingOccurrences(of: "_", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         for alias in aliases {
             if alias.keywords.contains(where: { lowercased.contains($0) }) {
                 return alias.label
@@ -33,7 +36,6 @@ enum ObjectLabelNormalizer {
             .first
             .map(String.init)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "_", with: " ")
             .nonEmpty ?? "object"
     }
 }

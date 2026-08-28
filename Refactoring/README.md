@@ -7,10 +7,11 @@ This directory records execution of `REFACTORING_TDD_PLAN.md`. The plan remains 
 - Authoritative branch: `current-main`
 - Execution state: [STATE.md](STATE.md)
 - Cross-phase decisions: [DECISIONS.md](DECISIONS.md)
-- Active phase tasks: [phase-01/TASKS.md](phase-01/TASKS.md)
-- Active phase evidence: [phase-01/EVIDENCE.md](phase-01/EVIDENCE.md)
+- Active phase tasks: [phase-02/TASKS.md](phase-02/TASKS.md)
+- Active phase evidence: [phase-02/EVIDENCE.md](phase-02/EVIDENCE.md)
 - Phase 0 read-only inventory: [phase-00/INVENTORY.md](phase-00/INVENTORY.md)
-- Active phase summary: `phase-01/SUMMARY.md` (created during closeout)
+- Last completed phase summary: [phase-01/SUMMARY.md](phase-01/SUMMARY.md)
+- Active phase summary: `phase-02/SUMMARY.md` (created during closeout)
 
 ## Execution rules
 

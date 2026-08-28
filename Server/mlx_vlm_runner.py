@@ -16,6 +16,8 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Any
+from kida_policy import normalize_label
+
 
 KNOWN_LABELS = [
     "bottle",
@@ -279,11 +281,7 @@ def summarize_text_output(text: str) -> dict[str, Any]:
 
 
 def sanitize_card(card: dict[str, Any], raw_text: str) -> dict[str, Any]:
-    primary_label = str(card.get("primaryLabel") or card.get("label") or "object").lower().strip()
-    primary_label = re.sub(r"[^a-z0-9 _-]+", "", primary_label).replace("_", " ").strip() or "object"
-    if "," in primary_label:
-        primary_label = primary_label.split(",", 1)[0].strip() or "object"
-
+    primary_label = normalize_label(str(card.get("primaryLabel") or card.get("label") or "object"))
     try:
         confidence = float(card.get("confidence", 0.5))
     except (TypeError, ValueError):

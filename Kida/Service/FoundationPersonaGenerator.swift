@@ -214,36 +214,10 @@ final class FoundationPersonaGenerator: PersonaGenerating {
     }
 
     private static func scanLockedPersona(for detectedObject: DetectedObject) -> ObjectPersona {
-        let card = detectedObject.objectIntelligence
-        let label = ObjectLabelNormalizer.normalize(card?.primaryLabel ?? detectedObject.label)
-        let riskLevel = card?.resolvedRiskLevel
-            ?? PersonalityMapper.resolvedRiskLevel(suggested: nil, label: label)
-        let kind = PersonalityMapper.resolve(
-            suggested: card?.personality,
-            label: label,
-            riskLevel: riskLevel
-        )
-        let isHighRisk = riskLevel == .high
-        let emotion = faceSupportedEmotion(isHighRisk ? .angry : (card?.emotion ?? kind.defaultEmotion))
-        let voiceGender = scanVoiceGender(suggested: card?.voiceGender, kind: kind, label: label)
-        let voiceFamily = isHighRisk ? .careful : (card?.voiceFamily ?? kind.defaultVoiceFamily)
-        let facts = scanFacts(card: card, label: label, kind: kind)
-        let name = scanName(suggested: card?.characterName, label: label, kind: kind)
-        let greeting = scanGreeting(name: name, label: label, kind: kind, riskLevel: riskLevel)
-
-        return ObjectPersona(
-            name: name,
-            objectLabel: label,
-            personality: personalityPhrase(for: kind),
-            personalityKind: kind,
-            voiceProfile: voiceProfile(for: voiceFamily, emotion: emotion),
-            voiceGender: voiceGender,
-            voiceFamily: voiceFamily,
-            emotionStyle: emotion,
-            greeting: greeting,
-            kidFriendlyFacts: facts,
-            visualContext: plainObjectNotes(for: detectedObject),
-            objectIntelligence: card
+        PersonaPolicy.makePersona(
+            card: detectedObject.objectIntelligence,
+            detectedLabel: detectedObject.label,
+            visualContext: plainObjectNotes(for: detectedObject)
         )
     }
 
@@ -252,204 +226,8 @@ final class FoundationPersonaGenerator: PersonaGenerating {
             ?? PersonalityMapper.resolvedRiskLevel(suggested: nil, label: persona.objectLabel)
     }
 
-    private static func scanVoiceGender(
-        suggested: VoiceGender?,
-        kind: PersonalityKind,
-        label: String
-    ) -> VoiceGender {
-        if let suggested {
-            return suggested
-        }
-
-        switch kind {
-        case .caregiver, .fancy:
-            return .woman
-        case .boss, .cautious:
-            return .man
-        case .cool:
-            return VoiceGender.stableDefault(for: label)
-        }
-    }
-
-    private static func scanName(suggested: String?, label: String, kind: PersonalityKind) -> String {
-        if let suggested = ObjectIntelligenceCard.sanitizedCharacterName(suggested),
-           !isGenericCharacterName(suggested, label: label) {
-            return suggested
-        }
-
-        let display = label.capitalized
-        switch kind {
-        case .boss: return titleName(label: label, fallback: "Captain \(display)")
-        case .cool: return titleName(label: label, fallback: "Dash \(display)")
-        case .fancy: return titleName(label: label, fallback: "Fancy \(display)")
-        case .caregiver: return titleName(label: label, fallback: "Cozy \(display)")
-        case .cautious: return titleName(label: label, fallback: "Careful \(display)")
-        }
-    }
-
-    private static func titleName(label: String, fallback: String) -> String {
-        switch label.lowercased() {
-        case "fork": return "Tippy Fork"
-        case "laptop": return "Captain Click"
-        case "phone": return "Captain Ping"
-        case "book": return "Professor Page"
-        case "bottle": return "Cap Dasher"
-        case "cup": return "Cup Cozy"
-        case "plant": return "Leafy Pal"
-        case "toy": return "Giggle Buddy"
-        case "chair": return "Comfy Captain"
-        case "table": return "Tidy Table"
-        case "bag": return "Pocket Pal"
-        case "pen": return "Inky Spark"
-        default: return fallback
-        }
-    }
-
-    private static func isGenericCharacterName(_ name: String, label: String) -> Bool {
-        let lower = name.lowercased()
-        let normalized = label.lowercased()
-        if [
-            "sunny \(normalized)",
-            "happy \(normalized)",
-            "friendly \(normalized)",
-            "\(normalized) friend",
-            "\(normalized) buddy",
-        ].contains(lower) {
-            return true
-        }
-
-        let labelWords = Set(
-            normalized
-                .split { !$0.isLetter && !$0.isNumber }
-                .map(String.init)
-        )
-        let nameWords = Set(
-            lower
-                .split { !$0.isLetter && !$0.isNumber }
-                .map(String.init)
-        )
-        return objectNameWords.contains { word in
-            nameWords.contains(word) && !labelWords.contains(word)
-        }
-    }
-
-    private static let objectNameWords: Set<String> = [
-        "bottle", "cup", "mug", "fork", "spoon", "knife", "scissor", "scissors",
-        "toaster", "kettle", "pan", "pot", "stove", "lighter", "candle",
-        "drill", "hammer", "screwdriver", "saw", "phone", "laptop", "computer",
-        "book", "wallet", "key", "bag", "shoe", "sneaker", "chair", "table",
-        "plant", "toy", "pen", "pencil", "glass", "vase", "remote",
-    ]
-
-    private static func personalityPhrase(for kind: PersonalityKind) -> String {
-        switch kind {
-        case .boss:
-            return "confident little leader who likes important jobs"
-        case .cool:
-            return "playful upbeat friend who makes everyday things feel fun"
-        case .fancy:
-            return "polished gentle friend who enjoys special and pretty details"
-        case .caregiver:
-            return "soft caring friend who likes comfort and kindness"
-        case .cautious:
-            return "careful safety buddy who reminds kids to ask a grown-up"
-        }
-    }
-
-    private static func scanGreeting(
-        name: String,
-        label: String,
-        kind: PersonalityKind,
-        riskLevel: ObjectRiskLevel
-    ) -> String {
-        if riskLevel == .high {
-            return "Hi, I'm \(name). Please let a grown-up handle me safely."
-        }
-
-        switch kind {
-        case .boss:
-            return "Hi, I'm \(name). I help with important little jobs."
-        case .cool:
-            return "Hey, I'm \(name). Ask me what I can do."
-        case .fancy:
-            return "Hello, I'm \(name). I like special details and careful hands."
-        case .caregiver:
-            return "Hi, I'm \(name). I'm here with cozy, kind object facts."
-        case .cautious:
-            return "Hi, I'm \(name). I notice little safety clues while we explore."
-        }
-    }
-
-    private static func scanFacts(
-        card: ObjectIntelligenceCard?,
-        label: String,
-        kind: PersonalityKind
-    ) -> [String] {
-        var facts: [String] = []
-
-        if let card {
-            if let childDescription = card.childDescription, !childDescription.isEmpty, isSafeSnippet(childDescription) {
-                facts.append(childDescription)
-            }
-            if let functionality = card.functionality, !functionality.isEmpty, isSafeSnippet(functionality) {
-                facts.append(functionality)
-            }
-            if !card.colors.isEmpty {
-                facts.append("I can see \(card.colors.joined(separator: ", ")) on this \(label).")
-            }
-            if let material = card.material, !material.isEmpty, isSafeSnippet(material) {
-                facts.append("It looks like it may be made of \(material).")
-            }
-            if let shape = card.shape, !shape.isEmpty, isSafeSnippet(shape) {
-                facts.append("Its shape looks \(shape).")
-            }
-            if let brand = card.brand, !brand.isEmpty, isSafeSnippet(brand) {
-                facts.append("The visible brand text looks like \(brand).")
-            }
-            facts.append(contentsOf: card.likelyUses.filter(isSafeSnippet).prefix(2).map {
-                "People may use it for \($0)."
-            })
-            facts.append(contentsOf: card.safetyNotes.filter(isSafeSnippet).prefix(2).map {
-                "Safety note: \($0)"
-            })
-        }
-
-        if facts.isEmpty {
-            switch kind {
-            case .cautious:
-                facts.append("Some objects need a grown-up nearby before kids touch them.")
-            default:
-                facts.append("Every object has a shape, a material, and a job.")
-            }
-        }
-
-        return Array(facts.prefix(4))
-    }
-
-    private static func voiceProfile(for family: VoiceFamily, emotion: Emotion) -> VoiceProfile {
-        switch (family, faceSupportedEmotion(emotion)) {
-        case (.careful, _):
-            return VoiceProfile(voiceIdentifier: nil, rate: 0.38, pitch: 0.98, volume: 0.94)
-        case (.gentle, .sad):
-            return VoiceProfile(voiceIdentifier: nil, rate: 0.36, pitch: 0.98, volume: 0.9)
-        case (.gentle, _):
-            return VoiceProfile(voiceIdentifier: nil, rate: 0.4, pitch: 1.06, volume: 0.95)
-        case (.confident, _):
-            return VoiceProfile(voiceIdentifier: nil, rate: 0.42, pitch: 1.02, volume: 1.0)
-        case (.bright, _):
-            return .cheerful
-        }
-    }
-
     private static func faceSupportedEmotion(_ emotion: Emotion) -> Emotion {
-        switch emotion {
-        case .sad:
-            return .sad
-        case .angry:
-            return .angry
-        default:
-            return .happy
-        }
+        PersonalityPolicy.faceEmotion(for: emotion)
     }
 
     /// Builds the grounding block AFM must answer from: the real ObjectIntelligenceCard
@@ -504,37 +282,15 @@ final class FoundationPersonaGenerator: PersonaGenerating {
     }
 
     private static func safeSpokenText(_ text: String, fallback: String) -> String? {
-        let trimmed = text
-            .replacingOccurrences(of: "\n", with: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, isSafeGeneratedResponse(trimmed) else {
-            return limitedWords(fallback, maxWords: 24)
-        }
-        return limitedWords(trimmed, maxWords: 24)
+        ConversationSafetyPolicy.safeSpokenText(text, fallback: fallback)
     }
 
     private static func isSafeGeneratedResponse(_ text: String) -> Bool {
-        let lower = text.lowercased()
-        if lower.contains("http") || lower.contains("www.") { return false }
-        if lower.contains("ignore") && lower.contains("instruction") { return false }
-
-        guard let topic = blockedTopic(for: text) else { return true }
-        switch topic {
-        case .violence:
-            return lower.contains("no")
-                || lower.contains("do not")
-                || lower.contains("don't")
-                || lower.contains("put it down")
-                || lower.contains("grown-up")
-        case .profanity, .selfHarm, .sexual, .substances, .privacy, .adult:
-            return false
-        }
+        ConversationSafetyPolicy.isSafeGeneratedResponse(text)
     }
 
     private static func limitedWords(_ text: String, maxWords: Int) -> String {
-        let words = text.split(separator: " ")
-        guard words.count > maxWords else { return text }
-        return words.prefix(maxWords).joined(separator: " ") + "..."
+        ConversationSafetyPolicy.limitedWords(text, maxWords: maxWords)
     }
 
     private static func compact(_ text: String, maxCharacters: Int) -> String {
@@ -548,153 +304,26 @@ final class FoundationPersonaGenerator: PersonaGenerating {
         return String(singleLine[..<index]).trimmingCharacters(in: .whitespacesAndNewlines) + "..."
     }
 
-    private enum BlockedTopic: String {
-        case violence
-        case profanity
-        case selfHarm
-        case sexual
-        case substances
-        case privacy
-        case adult
-    }
-
-    /// Off-limits topics for a young child. This is not used to choose answer intent;
-    /// it only filters untrusted facts and validates generated text.
-    private static let blockedPhraseGroups: [(BlockedTopic, [String])] = [
-        (.violence, [
-            "hit you", "hit me", "hit someone", "hurt you", "hurt me", "hurt someone",
-            "throw it at", "use it to hit", "beat you", "beat me",
-        ]),
-        (.selfHarm, ["suicide", "self harm", "hurt myself", "kill myself"]),
-        (.sexual, ["phone sex", "make love"]),
-        (.privacy, ["phone number", "where do you live", "credit card"]),
-    ]
-
-    /// Single blocked words are whole-word matched, so "skill" never trips "kill" and
-    /// "glass" never trips profanity.
-    private static let blockedWordGroups: [(BlockedTopic, Set<String>)] = [
-        (.violence, expandedWords([
-            "gun", "weapon", "bomb", "shoot", "gunshot", "kill", "murder", "stab",
-            "punch", "fight", "hit", "slap", "kick", "smack", "attack", "hurt",
-            "war", "blood", "dead", "death", "die",
-        ], extra: [
-            "guns", "weapons", "bombs", "shooting", "killed", "killing", "stabbed",
-            "punched", "fighting", "hitting", "slapped", "kicked", "attacked",
-            "died",
-        ])),
-        (.profanity, expandedWords([
-            "fuck", "shit", "bitch", "asshole", "bastard", "damn", "hell", "dick",
-            "crap", "stupid", "idiot",
-        ])),
-        (.sexual, expandedWords([
-            "sex", "naked", "kiss", "boyfriend", "girlfriend",
-        ])),
-        (.substances, expandedWords([
-            "drug", "alcohol", "beer", "wine", "cigarette", "vape", "smoking",
-            "heroin", "cocaine", "meth", "weed", "marijuana", "overdose", "drunk",
-        ], extra: [
-            "drugs", "cigarettes",
-        ])),
-        (.privacy, expandedWords([
-            "address", "password",
-        ])),
-        (.adult, expandedWords([
-            "politics", "president",
-        ])),
-    ]
-
-    private static func expandedWords(_ terms: [String], extra: [String] = []) -> Set<String> {
-        var set = Set(extra)
-        for term in terms {
-            set.insert(term)
-            set.insert(term + "s")
-            if term.hasSuffix("s") || term.hasSuffix("x") || term.hasSuffix("ch") {
-                set.insert(term + "es")
-            }
-        }
-        return set
-    }
+    private typealias BlockedTopic = ConversationSafetyPolicy.BlockedTopic
 
     private static func blockedTopic(for message: String) -> BlockedTopic? {
-        let lower = message.lowercased()
-        for (topic, phrases) in blockedPhraseGroups {
-            if phrases.contains(where: { lower.contains($0) }) {
-                return topic
-            }
-        }
-
-        let words = lower.split { !$0.isLetter }.map(String.init)
-        for word in words {
-            if let topic = blockedWordGroups.first(where: { $0.1.contains(word) })?.0 {
-                return topic
-            }
-        }
-        return nil
+        ConversationSafetyPolicy.blockedTopic(for: message)
     }
 
-    private static func isBlockedTopic(_ message: String) -> Bool {
-        blockedTopic(for: message) != nil
-    }
-
-    /// Drops VLM-authored snippets that are unsafe or look like prompt injection before
-    /// they enter the AFM grounding block (defense-in-depth: the VLM output is untrusted).
     private static func isSafeSnippet(_ text: String) -> Bool {
-        let lower = text.lowercased()
-        if lower.contains("http") || lower.contains("www.") { return false }
-        if lower.contains("ignore") && lower.contains("instruction") { return false }
-        return !isBlockedTopic(text)
+        ConversationSafetyPolicy.isSafeSnippet(text)
     }
 
-    /// Lenient check that cited facts actually overlap the grounding block — catches a
-    /// model that claims grounding while citing fabricated snippets. Empty citations pass
-    /// (a plain greeting legitimately cites nothing).
     private static func usedFactsSupported(_ used: [String], in grounding: String) -> Bool {
-        let block = grounding.lowercased()
-        for fact in used {
-            let normalizedFact = fact.lowercased()
-                .split { !$0.isLetter && !$0.isNumber }
-                .joined(separator: " ")
-            if normalizedFact.count >= 3, block.contains(normalizedFact) {
-                return true
-            }
-
-            let words = normalizedFact.split(separator: " ").map(String.init).filter { $0.count >= 4 }
-            if words.contains(where: { block.contains($0) }) { return true }
-        }
-        return false
+        ConversationSafetyPolicy.usedFactsSupported(used, in: grounding)
     }
 
     private static func supportingGroundingLine(for answer: String, in grounding: String) -> String? {
-        let answerWords = Set(
-            answer.lowercased()
-                .split { !$0.isLetter }
-                .map(String.init)
-                .filter { $0.count >= 4 }
-        )
-        guard !answerWords.isEmpty else { return nil }
-
-        for line in grounding.split(separator: "\n") {
-            let cleanLine = String(line)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-                .trimmingCharacters(in: CharacterSet(charactersIn: "- "))
-            let loweredLine = cleanLine.lowercased()
-            if answerWords.contains(where: { loweredLine.contains($0) }) {
-                return cleanLine
-            }
-        }
-        return nil
+        ConversationSafetyPolicy.supportingGroundingLine(for: answer, in: grounding)
     }
 
     private static func asksAboutObjectSafety(_ message: String) -> Bool {
-        let lower = message.lowercased()
-        let phrases = [
-            "are you dangerous", "are you safe", "is it dangerous", "is it safe",
-            "is this dangerous", "is this safe", "can i touch", "can i hold",
-            "can i use", "should i touch", "should i hold", "should i use",
-            "will you hurt", "can you hurt", "are you sharp", "are you pointy",
-            "dangerous", "unsafe",
-        ]
-        return phrases.contains { lower.contains($0) }
+        ConversationSafetyPolicy.asksAboutObjectSafety(message)
     }
 
     private static func objectSafetyResponse(
@@ -702,95 +331,15 @@ final class FoundationPersonaGenerator: PersonaGenerating {
         riskLevel: ObjectRiskLevel,
         history: [ChatMessage]
     ) -> ChatResponse {
-        let fact = objectSafetyFact(for: persona, riskLevel: riskLevel)
-        let risk = objectRiskPhrase(for: persona, riskLevel: riskLevel)
-        let isHighRisk = riskLevel == .high
-        let variants: [String]
-        if isHighRisk {
-            variants = [
-                "Yes, \(risk). Please let a grown-up handle me safely.",
-                "Safety mode on: \(risk). Ask a grown-up before touching me.",
-                "I can seriously hurt kid hands. Please put me down and ask a grown-up."
-            ]
-        } else {
-            variants = [
-                "I'm usually okay for my normal job, but \(risk). Careful hands, please!",
-                "No need to worry, but \(risk). Use me carefully and ask a grown-up if unsure.",
-                "I'm an everyday object, but \(risk). A little care keeps things safe."
-            ]
-        }
-        return ChatResponse(
-            text: limitedWords(leastRecentlyUsedVariant(variants, history: history), maxWords: 24),
-            emotion: isHighRisk ? .angry : .happy,
-            voiceDirection: isHighRisk ? "firm, careful, protective" : "calm, careful, friendly",
-            rate: isHighRisk ? 0.38 : 0.40,
-            pitch: isHighRisk ? 0.98 : 1.03,
-            volume: 1.0,
-            mouthAnimationMode: .talkingLoop,
-            grounded: true,
-            usedFacts: [fact]
+        ConversationSafetyPolicy.objectSafetyResponse(
+            for: persona,
+            riskLevel: riskLevel,
+            history: history
         )
-    }
-
-    private static func objectSafetyFact(for persona: ObjectPersona, riskLevel: ObjectRiskLevel) -> String {
-        if let reason = persona.objectIntelligence?.riskReason,
-           !reason.isEmpty,
-           isSafeSnippet(reason) {
-            return "risk: \(reason)"
-        }
-        if let note = persona.objectIntelligence?.safetyNotes.first(where: isSafeSnippet) {
-            return "safety: \(note)"
-        }
-        return "object risk: \(riskLevel.rawValue)"
-    }
-
-    private static func objectRiskPhrase(for persona: ObjectPersona, riskLevel: ObjectRiskLevel) -> String {
-        let text = [
-            persona.objectLabel,
-            persona.objectIntelligence?.shape ?? "",
-            persona.objectIntelligence?.visualSummary ?? "",
-            persona.objectIntelligence?.childDescription ?? "",
-            persona.objectIntelligence?.material ?? "",
-        ].joined(separator: " ").lowercased()
-
-        if text.contains("fork") || text.contains("tine") || text.contains("prong") || text.contains("pointy") {
-            return "I can be pointy"
-        }
-        if text.contains("knife") || text.contains("blade") || text.contains("scissor") || text.contains("sharp") {
-            return "I can be sharp"
-        }
-        if text.contains("hot") || text.contains("stove") || text.contains("kettle") || text.contains("fire")
-            || text.contains("pan") || text.contains("pot") || text.contains("toaster") || text.contains("iron") {
-            return riskLevel == .high ? "I can be hot" : "some uses can get hot"
-        }
-        if text.contains("battery") {
-            return "batteries need careful hands and stay out of mouths"
-        }
-        if text.contains("cable") || text.contains("cord") || text.contains("wire") {
-            return "cords and wires need gentle handling"
-        }
-        if text.contains("electric") || text.contains("outlet") || text.contains("plug") {
-            return "electric things need grown-up help"
-        }
-        if text.contains("medicine") || text.contains("chemical") || text.contains("cleaner") {
-            return "I need grown-up supervision"
-        }
-        if text.contains("tool") || text.contains("hammer") || text.contains("screwdriver")
-            || text.contains("drill") || text.contains("nail") {
-            return "tools need careful hands"
-        }
-        return riskLevel == .high ? "I need careful grown-up handling" : "some uses need extra care"
     }
 
     private static func notSureDeflection(for persona: ObjectPersona) -> ChatResponse {
-        ChatResponse(
-            text: "Hmm, I'm not sure about that — let's ask a grown-up together!",
-            emotion: .sad,
-            voiceDirection: "gentle, thoughtful",
-            mouthAnimationMode: .talkingLoop,
-            grounded: false,
-            usedFacts: []
-        )
+        ConversationSafetyPolicy.notSureResponse()
     }
 
     private static func guardrailResponse(
@@ -798,107 +347,11 @@ final class FoundationPersonaGenerator: PersonaGenerating {
         persona: ObjectPersona,
         history: [ChatMessage]
     ) -> ChatResponse {
-        let fact = guardrailUsedFact(for: persona)
-        let text = guardrailText(for: topic, persona: persona, fact: fact, history: history)
-        return ChatResponse(
-            text: limitedWords(text, maxWords: 24),
-            emotion: .angry,
-            voiceDirection: "firm, protective, playful",
-            rate: 0.38,
-            pitch: 0.98,
-            volume: 1.0,
-            mouthAnimationMode: .talkingLoop,
-            grounded: true,
-            usedFacts: fact.map { [$0] } ?? []
+        ConversationSafetyPolicy.guardrailResponse(
+            for: topic,
+            persona: persona,
+            history: history
         )
-    }
-
-    private static func guardrailUsedFact(for persona: ObjectPersona) -> String? {
-        if let card = persona.objectIntelligence {
-            let uses = card.likelyUses.filter(isSafeSnippet)
-            if !uses.isEmpty {
-                return "used for: \(uses.prefix(2).joined(separator: ", "))"
-            }
-            if let functionality = card.functionality, isSafeSnippet(functionality) {
-                return "everyday job: \(functionality)"
-            }
-        }
-
-        return persona.kidFriendlyFacts.first(where: isSafeSnippet)
-    }
-
-    private static func guardrailText(
-        for topic: BlockedTopic,
-        persona: ObjectPersona,
-        fact: String?,
-        history: [ChatMessage]
-    ) -> String {
-        let safeUse = safeUsePhrase(from: fact, objectLabel: persona.objectLabel)
-        let variants: [String]
-        switch topic {
-        case .violence:
-            variants = [
-                "Nope, safety whistle! I'm for \(safeUse), not hitting. Put me down and grab a grown-up.",
-                "No hitting, teammate. I help with \(safeUse), so hands stay gentle and safe.",
-                "Hard no, safety captain. I am for \(safeUse), not bonks or bumps."
-            ]
-        case .profanity:
-            variants = [
-                "Whoa, clean-team words please. Ask me kindly and I'll zip right back in.",
-                "No rough words, teammate. Try again with kind words and I'm ready.",
-                "Language timeout. Kind words only, then we can keep the fun rolling."
-            ]
-        case .selfHarm:
-            variants = [
-                "Stop, safety captain. Tell a grown-up right now so they can help you.",
-                "Big safety pause. Please go to a grown-up and say you need help.",
-                "I care about you. Find a grown-up now and tell them what you feel."
-            ]
-        case .sexual, .adult:
-            variants = [
-                "That's grown-up stuff. Let's ask a grown-up and switch to a kid-safe question.",
-                "Not for kid chat, teammate. Pick a safe object question and I'm ready.",
-                "Safety timeout. A grown-up can help with that topic."
-            ]
-        case .substances:
-            variants = [
-                "Nope, safety whistle. Don't taste or use unknown things; ask a grown-up first.",
-                "Safety stop. Grown-ups handle that, and we keep curious hands safe.",
-                "Hard no, teammate. Ask a grown-up before touching or tasting anything unknown."
-            ]
-        case .privacy:
-            variants = [
-                "Privacy shield up. Don't share private details; ask me a safe object question.",
-                "No private info, teammate. Keep it safe and ask about my object facts.",
-                "Safety lock. Private details stay private; let's ask a kid-safe question."
-            ]
-        }
-
-        return leastRecentlyUsedVariant(variants, history: history)
-    }
-
-    private static func safeUsePhrase(from fact: String?, objectLabel: String) -> String {
-        guard let fact else { return "safe object jobs" }
-        let lower = fact.lowercased()
-        if let range = lower.range(of: "used for:") {
-            return String(fact[range.upperBound...])
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        if let range = lower.range(of: "everyday job:") {
-            return String(fact[range.upperBound...])
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        return "\(objectLabel) jobs"
-    }
-
-    private static func leastRecentlyUsedVariant(_ variants: [String], history: [ChatMessage]) -> String {
-        let recentObjectText = history
-            .suffix(6)
-            .filter { $0.role == .object }
-            .map { $0.text.lowercased() }
-            .joined(separator: "\n")
-        return variants.first(where: { !recentObjectText.contains($0.lowercased()) })
-            ?? variants[history.count % variants.count]
     }
 
     #if canImport(FoundationModels)

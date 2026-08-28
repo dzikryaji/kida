@@ -793,7 +793,8 @@ class ScanViewModel: ObservableObject {
     /// label-based persona when no VLM is configured.
     private func buildPersona(from image: UIImage?) async -> ObjectPersona {
         var detected = DetectedObject(
-            label: "object", confidence: 0.5, capturedImage: image,
+            label: "object", confidence: 0.5,
+            capturedImage: image.map { CapturedImagePayload(image: $0) },
             boundingBox: nil, segmentation: nil, alternatives: [], visualContext: nil
         )
         var facts: RetrievedObjectFacts?

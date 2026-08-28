@@ -425,7 +425,7 @@ private enum ObjectFrameJPEGData {
             return nil
         }
 
-        let normalizedImage = normalized(image)
+        let normalizedImage = normalized(image.image)
         let resizedImage = resized(normalizedImage, maxDimension: maxDimension)
         return resizedImage.jpegData(compressionQuality: compressionQuality)
     }

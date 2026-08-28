@@ -36,3 +36,12 @@ Record decisions that change direction, scope, contracts, persistence, supported
 - Decision: Characterize rather than fix the heuristic “a object” grammar, missing onboarding persistence, unwired hybrid segmentation fallback, remote-only sticker behavior, absent AVSpeech fallback, placeholder collection filtering, and other architecture-guide gaps during Phase 1.
 - Evidence: shared fixtures preserve current server text; architecture reconciliation identified the onboarding documentation mismatch; `DEAD_CODE_AUDIT.md` distinguishes dormant fallback capability from confirmed dead code.
 - Consequence: Phase 2 proceeds with pure domain extraction first. Gap corrections remain lower priority and require their own failing tests, explicit product intent where behavior is ambiguous, and documentation after change.
+
+## D-0005 — Accept Phase 1 checkpoint and authorize Phase 2
+
+- Date: 2026-08-28
+- Status: Accepted
+- Decision: Treat the user's instruction to run the next phase as Phase 1 review/sign-off after verifying human commit `38118d9d4a3c4f7fb328b67ebe8fe440a19c8623` (`test: establish client and server characterization harnesses`).
+- Evidence: commit author/committer is Dzikry Aji Santoso; its 49-path scope matches the recommended Phase 1 checkpoint; branch `current-main`, clean index/tree, and one-worktree gate were verified.
+- Consequence: Phase 1 is Complete. Phase 2 may execute strictly sequentially while retaining every open Phase 1 finding and lower-priority product gap.
+- Authorization boundary: this authorizes Phase 2 implementation, not staging or committing by the executor.

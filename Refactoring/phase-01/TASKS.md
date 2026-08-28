@@ -2,7 +2,7 @@
 
 ## Phase status
 
-- Status: Awaiting human checkpoint
+- Status: Complete
 - Goal: make current iOS and server behavior testable without restructuring business logic or changing runtime defaults.
 - Active task: None; all technical tasks are complete.
 - Previous-phase gate: Phase 0 is Complete; human checkpoint `9ada58a` verified.
@@ -139,7 +139,7 @@
 - [x] Suite has no external network/model dependency.
 - [x] App unsigned build passes; warnings documented.
 - [x] No Phase 0 dead-code candidate deleted.
-- [ ] At least one human-created Phase 1 commit verified.
+- [x] At least one human-created Phase 1 commit verified (`38118d9`).
 - [x] Phase summary, gap review, architecture-doc review, and Phase 2 recommendations completed.
 
 ## Commit policy

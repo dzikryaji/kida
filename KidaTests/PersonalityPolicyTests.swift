@@ -33,4 +33,21 @@ struct PersonalityPolicyTests {
         #expect(PersonalityMapper.resolve(suggested: .boss, label: "banana", riskLevel: .none) == .boss)
         #expect(PersonalityMapper.mapFromLabel("teddy bear") == .caregiver)
     }
+
+    @Test("Given personality and labels, when voice identity resolves, then choices are deterministic")
+    func voiceIdentityMatrix() {
+        #expect(PersonalityPolicy.defaultVoiceFamily(for: .boss) == .confident)
+        #expect(PersonalityPolicy.defaultVoiceFamily(for: .cool) == .bright)
+        #expect(PersonalityPolicy.defaultVoiceFamily(for: .cautious) == .careful)
+        #expect(PersonalityPolicy.stableVoiceGender(for: "cup") == .woman)
+        #expect(PersonalityPolicy.stableVoiceGender(for: "knife") == .man)
+    }
+
+    @Test("Given rich emotions, when reduced for the face, then only supported domain emotions remain")
+    func faceEmotionCollapse() {
+        #expect(PersonalityPolicy.faceEmotion(for: .angry) == .angry)
+        #expect(PersonalityPolicy.faceEmotion(for: .sad) == .sad)
+        #expect(PersonalityPolicy.faceEmotion(for: .curious) == .happy)
+        #expect(PersonalityPolicy.faceEmotion(for: .thinking) == .happy)
+    }
 }

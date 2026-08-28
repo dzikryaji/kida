@@ -132,8 +132,14 @@ Kida/
 │   ├── BubbleEntityFactory.swift  Older/alternate bubble implementation
 │   ├── FaceEntityFactory.swift    Older/alternate face implementation and AI bridges
 │   └── Model/*.usdz               Face parts and personality accessories
+├── Domain/
+│   ├── Models/ObjectIntelligenceCard.swift  Object-card contract and sanitation
+│   ├── Models/PersonaModels.swift Persona, emotion and voice contracts
+│   ├── Models/ConversationModels.swift Chat request/response contracts
+│   └── Policy/*.swift             Pure label, risk, personality, persona and safety policy
+├── Infrastructure/
+│   └── Image/CapturedImagePayload.swift UIKit image adapter
 ├── Models/
-│   ├── AIModels.swift             Object card, persona, chat, emotion, voice contracts
 │   ├── KidaModels.swift           Detection/segmentation contracts and coordinate math
 │   ├── ScannedItem.swift          SwiftData entity
 │   └── SAM2_*.mlpackage           Three-stage Core ML SAM 2 models
@@ -147,8 +153,8 @@ Kida/
 │   ├── ObjectIntelligenceServices.swift Mac/Gemini cascade and local facts
 │   ├── HTTPTransport.swift         Injectable HTTP boundary
 │   ├── ScanTiming.swift            Injectable clock and phrase choice
-│   ├── FoundationPersonaGenerator.swift Persona policy and grounded AFM chat
-│   ├── ObjectPersonality.swift    Archetype/risk policy and AR bridges
+│   ├── FoundationPersonaGenerator.swift Foundation Models orchestration and policy adapters
+│   ├── ObjectPersonality.swift    Compatibility delegates and AR bridges
 │   ├── ObjectVoice.swift          ElevenLabs request and audio playback
 │   ├── SpeechRecognitionService.swift Apple ASR lifecycle
 │   ├── StickerService.swift       Mac sticker client
@@ -235,7 +241,7 @@ Detailed behavior:
 
 1. `ARViewContainer` starts `ARWorldTrackingConfiguration`, detects vertical planes, and enables scene reconstruction mesh when supported.
 2. The visible center guide is the target. Any allowed tap starts a scan, but the tap location itself is ignored; the exact center of the AR view is passed to the view model.
-3. The current `ARFrame.capturedImage` is retained as a `UIImage` and as compressed JPEG data for saving.
+3. The current `ARFrame.capturedImage` is retained behind `CapturedImagePayload`; UIKit is unwrapped only by infrastructure adapters, while compressed JPEG data is retained for saving.
 4. `SAMAnchorMath` converts the screen point to bottom-left-origin normalized image coordinates.
 5. The default injected segmenter is `SAM2ObjectSegmenter`. It runs three bundled Core ML models: image encoder, point-prompt encoder, and mask decoder. It chooses the highest-scoring mask and derives normalized bounds, centroid and area.
 6. If segmentation fails, placement falls back to the center guide. If it succeeds, the mask centroid becomes the placement screen point.
@@ -301,7 +307,7 @@ The client normalizes and resizes the full image to a maximum edge of 896 pixels
 
 ### Persona policy
 
-`FoundationPersonaGenerator.makePersona` is deterministic Swift policy, despite the class name. It does not ask the Apple model to invent a scan persona. It:
+`FoundationPersonaGenerator.makePersona` delegates deterministic construction to `PersonaPolicy`; it does not ask the Apple model to invent a scan persona. The policy:
 
 1. normalizes the label;
 2. resolves risk locally from label plus visible evidence;

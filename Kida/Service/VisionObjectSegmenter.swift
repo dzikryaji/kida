@@ -161,7 +161,7 @@ final class VisionObjectSegmenter: ObjectSegmenting, @unchecked Sendable {
 
         var segmentation = bestCandidate.segmentation
         if includePreview {
-            segmentation.maskPreviewImage = makeMaskPreviewImage(
+            let preview = makeMaskPreviewImage(
                 baseAddress: baseAddress,
                 width: width,
                 height: height,
@@ -169,6 +169,7 @@ final class VisionObjectSegmenter: ObjectSegmenting, @unchecked Sendable {
                 pixelFormat: pixelFormat,
                 selectedLabel: bestCandidate.label
             )
+            segmentation.maskPreviewImage = preview.map { CapturedImagePayload(image: $0) }
         }
         return segmentation
     }

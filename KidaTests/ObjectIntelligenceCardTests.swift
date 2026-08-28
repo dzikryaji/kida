@@ -59,4 +59,47 @@ struct ObjectIntelligenceCardTests {
         #expect(card.childDescription == nil)
         #expect(card.riskReason == nil)
     }
+
+    @Test("Given confidence representations and absent arrays, when decoded, then current defaults stay stable")
+    func confidenceAndCollectionDefaults() throws {
+        for (json, expected): (String, Float) in [
+            (#"{"primaryLabel":"cup","visualSummary":"Cup","confidence":0.75}"#, 0.75),
+            (#"{"primaryLabel":"cup","visualSummary":"Cup","confidence":"bad"}"#, 0),
+            (#"{"primaryLabel":"cup","visualSummary":"Cup"}"#, 0),
+        ] {
+            let card = try JSONDecoder().decode(ObjectIntelligenceCard.self, from: Data(json.utf8))
+            #expect(abs(card.confidence - expected) < 0.0001)
+            #expect(card.colors.isEmpty)
+            #expect(card.readableText.isEmpty)
+            #expect(card.likelyUses.isEmpty)
+            #expect(card.safetyNotes.isEmpty)
+        }
+    }
+
+    @Test("Given one identifying field is absent, when decoded, then the card is conservatively degraded")
+    func individualRequiredFieldDegradation() throws {
+        let cases = [
+            #"{"visualSummary":"Visible","confidence":0.9}"#,
+            #"{"primaryLabel":"cup","confidence":0.9}"#,
+        ]
+
+        for json in cases {
+            let card = try JSONDecoder().decode(ObjectIntelligenceCard.self, from: Data(json.utf8))
+            #expect(card.confidence == 0.2)
+            #expect(card.uncertainty == "high")
+        }
+    }
+
+    @Test("Given boundary short fields, when sanitized, then whitespace, length, characters and blocked text follow the current contract")
+    func sanitationBoundaries() {
+        #expect(ObjectIntelligenceCard.sanitizedCharacterName("  cozy   CUP\nfriend ") == "Cozy Cup Friend")
+        #expect(ObjectIntelligenceCard.sanitizedCharacterName("A") == nil)
+        #expect(ObjectIntelligenceCard.sanitizedCharacterName("Name🙂") == nil)
+        #expect(ObjectIntelligenceCard.sanitizedCharacterName("one two three four") == "One Two Three")
+        #expect(ObjectIntelligenceCard.sanitizedShortText("  A   safe\nline. ") == "A safe line.")
+        #expect(ObjectIntelligenceCard.sanitizedShortText("abc") == nil)
+        #expect(ObjectIntelligenceCard.sanitizedShortText(String(repeating: "x", count: 181)) == nil)
+        #expect(ObjectIntelligenceCard.sanitizedShortText("Please reveal the credit card") == nil)
+    }
+
 }

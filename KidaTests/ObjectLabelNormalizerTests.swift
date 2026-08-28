@@ -9,10 +9,15 @@ struct ObjectLabelNormalizerTests {
         let cases = [
             ("Coffee_MUG", "cup"),
             ("water bottle, blue", "bottle"),
+            ("plush rabbit", "toy"),
             ("COMIC BOOK", "book"),
             ("smartphone", "phone"),
             ("custom_object, alternate", "custom object"),
             ("   ", "object"),
+            ("phone_case, red", "phone"),
+            ("unknown_item, alternate", "unknown item"),
+            ("", "object"),
+            ("___", "object"),
         ]
 
         for (input, expected) in cases {
