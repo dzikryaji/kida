@@ -2,9 +2,9 @@
 
 ## Phase status
 
-- Status: Awaiting human checkpoint
+- Status: Complete
 - Goal: isolate deterministic cross-platform policy and contracts from UIKit, networking, model sessions, AR, and server transport without changing observable behavior.
-- Active task: P2-T10 only.
+- Active task: None.
 - Previous-phase gate: Phase 1 Complete; human checkpoint `38118d9` verified.
 
 ## Carried findings and constraints
@@ -83,12 +83,12 @@
 
 ### P2-T10 — Audit, validate, summarize and request checkpoint
 - Status: Complete
-- [ ] Update dead-code audit for duplicates and new artifacts.
-- [ ] Run server, Swift unit, UI smoke, unsigned build and repository checks.
-- [ ] Compare all Phase 1 findings with Phase 2 work.
-- [ ] Write summary, gap review, score movement and Phase 3 recommendations.
-- [ ] Review/update `APP_ARCHITECTURE.md` if materially stale; preserve final reconciliation.
-- [ ] Recommend exact commit scope/message; never stage or commit.
+- [x] Update dead-code audit for duplicates and new artifacts.
+- [x] Run server, Swift unit, UI smoke, unsigned build and repository checks.
+- [x] Compare all Phase 1 findings with Phase 2 work.
+- [x] Write summary, gap review, score movement and Phase 3 recommendations.
+- [x] Review/update `APP_ARCHITECTURE.md` if materially stale; preserve final reconciliation.
+- [x] Recommend exact commit scope/message; never stage or commit.
 - Exit: technical Phase 2 gate passes and waits for human checkpoint.
 
 ## Phase exit checklist
@@ -100,7 +100,7 @@
 - [x] Full local gate passes with warning changes explained.
 - [x] No confirmed-unused Phase 2 addition remains.
 - [x] Summary, gap review, architecture review and Phase 3 recommendations complete.
-- [ ] At least one human-created Phase 2 commit verified.
+- [x] At least one human-created Phase 2 commit verified: `c8c9dce`.
 
 ## Commit policy
 The executor never stages or commits. Suggested final message: `refactor: extract deterministic domain policies`.

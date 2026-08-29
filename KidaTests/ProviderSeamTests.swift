@@ -55,7 +55,7 @@ struct ProviderSeamTests {
             token: "fixture-token",
             timeout: 1
         )
-        let provider = MacVLMVisualUnderstandingProvider(configuration: configuration, transport: transport)
+        let provider = MacVLMClient(configuration: configuration, transport: transport)
         var detected = makeDetectedObject()
         let image = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { context in
             UIColor.blue.setFill()

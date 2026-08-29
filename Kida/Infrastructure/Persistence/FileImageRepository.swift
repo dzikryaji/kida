@@ -1,5 +1,5 @@
 //
-//  ImageRepository.swift
+//  FileImageRepository.swift
 //  Kida
 //
 //  Created by Dzikry Aji Santoso on 08/07/26.
@@ -7,10 +7,16 @@
 
 import Foundation
 
-final class ImageRepository {
+final class FileImageRepository: ImageStoring {
+    private let configuredDirectoryURL: URL?
+
+    init(directoryURL: URL? = nil) {
+        configuredDirectoryURL = directoryURL
+    }
+
     private var imagesDirectory: URL {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folder = documents.appendingPathComponent("ScannedImages", isDirectory: true)
+        let folder = configuredDirectoryURL ?? documents.appendingPathComponent("ScannedImages", isDirectory: true)
 
         if !FileManager.default.fileExists(atPath: folder.path) {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -27,7 +33,7 @@ final class ImageRepository {
             try data.write(to: url, options: .atomic)
             return filename
         } catch {
-            print("ImageRepository failed to save image: \(error)")
+            print("FileImageRepository failed to save image: \(error)")
             return nil
         }
     }

@@ -66,7 +66,7 @@ def test_given_health_route_when_requested_then_reports_dependency_state(monkeyp
     assert payload is not None
     assert payload["ok"] is True
     assert payload["fastVLMConfigured"] is False
-    assert payload["facts"] == len(server.FACT_ENTRIES)
+    assert payload["facts"] == server.FACT_RETRIEVAL.fact_count
     assert payload["tavilyConfigured"] is False
     assert payload["stickerBackend"] is False
 
@@ -131,8 +131,12 @@ def test_given_missing_understand_image_when_requested_then_returns_bad_request(
 def test_given_unavailable_vlm_when_understanding_then_returns_sanitized_heuristic_card(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(server, "run_fastvlm", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(server, "tavily_retrieve_facts", lambda _card: None)
+    monkeypatch.setattr(server.FASTVLM, "understand", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        server.FACT_RETRIEVAL.remote,
+        "retrieve_for_card",
+        lambda _card: None,
+    )
     payload = {
         "image": {"mimeType": "image/jpeg", "data": base64.b64encode(b"fixture-frame").decode("ascii")},
         "detector": {"label": "cup", "confidence": 0.75, "alternatives": []},

@@ -120,7 +120,7 @@ class ScanViewModel: ObservableObject {
             placementService: ARPlacementService(),
             segmenter: SAM2ObjectSegmenter(),
             personaGenerator: FoundationPersonaGenerator(),
-            understanding: CascadingVisualUnderstandingProvider(),
+            understanding: CascadingVisualUnderstandingProvider(providers: [MacVLMClient(), GeminiClient()]),
             stickerService: StickerService(),
             voice: ObjectVoice(),
             clock: SystemScanClock(),

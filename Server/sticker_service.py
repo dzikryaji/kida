@@ -22,7 +22,8 @@ import io
 import os
 import sys
 import threading
-from collections import OrderedDict
+
+from sticker_cache import StickerResultCache
 
 _SESSION = None        # rembg session (lazy)
 _TORCH_MODEL = None    # (model, device) for the torch-MPS backend (lazy)
@@ -31,9 +32,7 @@ _MODEL_LOCK = threading.RLock()
 
 # In-memory LRU keyed on image hash; lost on restart. Add a disk cache if
 # repeat stickers need to survive restarts.
-_CACHE: "OrderedDict[str, tuple[bytes, tuple[int, int]]]" = OrderedDict()
-_CACHE_MAX = 64
-_CACHE_LOCK = threading.Lock()
+_CACHE = StickerResultCache(max_entries=64)
 
 
 def _torch_ok() -> bool:
@@ -161,6 +160,15 @@ def warm_up(run_inference: bool = True) -> bool:
     return True
 
 
+def cache_key(
+    image_bytes: bytes,
+    max_side: int,
+    outline: bool,
+    outline_px: int | None,
+) -> str:
+    return f"{hashlib.sha256(image_bytes).hexdigest()}:{max_side}:{outline}:{outline_px}"
+
+
 def make_sticker(
     image_bytes: bytes,
     max_side: int = 1024,
@@ -172,11 +180,10 @@ def make_sticker(
     The image is downscaled to `max_side` for speed, matted with BiRefNet, given a white
     outline, and tight-cropped to the object. Results are cached by image hash.
     """
-    key = f"{hashlib.sha256(image_bytes).hexdigest()}:{max_side}:{outline}:{outline_px}"
-    with _CACHE_LOCK:
-        if key in _CACHE:
-            _CACHE.move_to_end(key)
-            return _CACHE[key]
+    key = cache_key(image_bytes, max_side, outline, outline_px)
+    cached = _CACHE.get(key)
+    if cached is not None:
+        return cached
 
     from PIL import Image
 
@@ -196,10 +203,7 @@ def make_sticker(
     cutout.save(buffer, format="PNG")
 
     result = (buffer.getvalue(), cutout.size)
-    with _CACHE_LOCK:
-        _CACHE[key] = result
-        if len(_CACHE) > _CACHE_MAX:
-            _CACHE.popitem(last=False)
+    _CACHE.put(key, result)
     return result
 
 

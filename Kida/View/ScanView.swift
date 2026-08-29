@@ -82,7 +82,7 @@ struct ScanView: View {
 
         Task { @MainActor in
             let stickerData = await scanViewModel.makeCollectionStickerData()
-            let repository = ScannedItemRepository(modelContext: modelContext)
+            let repository = SwiftDataScannedItemRepository(modelContext: modelContext)
 
             do {
                 try repository.add(

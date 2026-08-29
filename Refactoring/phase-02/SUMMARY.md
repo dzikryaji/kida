@@ -1,7 +1,7 @@
 # Phase 2 Summary — Pure domain models and policies
 
 - Date: 2026-08-28
-- Technical status: Complete; awaiting the required human-created checkpoint commit.
+- Status: Complete; human checkpoint `c8c9dce` verified.
 - Completed tasks: P2-T01 through P2-T10, strictly sequential.
 - Deferred work: existing Swift concurrency warnings (GAP-0-03/GAP-1-03), heuristic grammar (GAP-1-01), onboarding persistence (GAP-1-02), and classified dead-code candidates remain with their later-phase owners.
 

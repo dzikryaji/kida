@@ -102,7 +102,7 @@ struct CollectionView: View {
             )
             .onAppear {
                 if viewModel == nil {
-                    let repository = ScannedItemRepository(modelContext: modelContext)
+                    let repository = SwiftDataScannedItemRepository(modelContext: modelContext)
                     viewModel = CollectionViewModel(repository: repository)
                 } else {
                     viewModel?.fetchItems()

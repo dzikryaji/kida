@@ -45,3 +45,39 @@ Record decisions that change direction, scope, contracts, persistence, supported
 - Evidence: commit author/committer is Dzikry Aji Santoso; its 49-path scope matches the recommended Phase 1 checkpoint; branch `current-main`, clean index/tree, and one-worktree gate were verified.
 - Consequence: Phase 1 is Complete. Phase 2 may execute strictly sequentially while retaining every open Phase 1 finding and lower-priority product gap.
 - Authorization boundary: this authorizes Phase 2 implementation, not staging or committing by the executor.
+
+## D-0006 — Accept Phase 2 checkpoint and authorize Phase 3
+
+- Date: 2026-08-28
+- Status: Accepted
+- Decision: Treat the user's instruction to continue as Phase 2 review/sign-off after verifying human commit `c8c9dce3277da3e2706e8f834abc818b118bfc06` (`refactor: extract deterministic domain policies`).
+- Evidence: the checkpoint is HEAD on `current-main`; repository index/tree are clean; exactly one worktree exists; its scope contains the recorded Phase 2 policies, contracts, tests, server parity work, architecture update, and closeout records.
+- Consequence: Phase 2 is Complete. Phase 3 may execute only through the ordered P3-T01–P3-T14 adapter tasks while retaining all policy matrices and carried gaps.
+- Authorization boundary: this authorizes Phase 3 implementation, not staging or committing by the executor.
+
+## D-0007 — Propagate grounded fact-retrieval cancellation
+
+- Date: 2026-08-28
+- Status: Implemented pending human Phase 3 checkpoint
+- Decision: Treat `CancellationError` from the remote object-fact retriever as terminal; do not invoke the local fallback. Continue using local facts for ordinary remote failures.
+- Evidence: the P3-T07 red test proved cancellation previously entered fallback; the corrected four-test fact-search suite and complete 77-test iOS unit target pass.
+- Consequence: dismissing or superseding grounded chat no longer performs avoidable local retrieval work, and cancellation semantics now match the visual-provider cascade established in P3-T05.
+- Compatibility boundary: request cleaning, card-first answers, cache keys, ordinary failure fallback, response payloads, and server contracts are unchanged.
+
+## D-0008 — Reject unresolved server secret placeholders during configuration parsing
+
+- Date: 2026-08-28
+- Status: Implemented pending human Phase 3 checkpoint
+- Decision: Treat values containing `$(` as unavailable for `KIDA_VLM_SERVER_TOKEN`, `KIDA_TAVILY_API_KEY`, and `TAVILY_API_KEY`. If the Kida-prefixed Tavily value is a placeholder, continue to the legacy `TAVILY_API_KEY` fallback.
+- Evidence: the P3-T10 configuration suite covers placeholder rejection and precedence; all 51 server tests pass.
+- Consequence: unresolved build-style placeholders can no longer become a literal HTTP auth token or silently suppress a valid legacy Tavily key.
+- Compatibility boundary: valid Kida-prefixed values still take precedence; public environment names, CLI arguments, defaults, and launcher behavior are unchanged.
+
+## D-0009 — Gate remote fact retrieval with the complete card risk signal
+
+- Date: 2026-08-29
+- Status: Implemented pending human Phase 3 checkpoint
+- Decision: Tavily retrieval must stop when shared policy classifies either the normalized object identity or the card’s suggested risk plus visible safety evidence as high risk.
+- Evidence: the P3-T11 test proves no transport call occurs for an inherently hazardous knife or a high-risk candle with visible-flame evidence; all 56 server tests pass.
+- Consequence: active-hazard cards no longer leave the device for optional web enrichment.
+- Compatibility boundary: ordinary/contextual objects, local fallback, request/response payloads, sanitation, cache, and source-merging behavior remain unchanged.

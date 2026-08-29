@@ -4,14 +4,16 @@
 
 ## 1. Snapshot and source of truth
 
-This guide describes the repository as inspected on **2026-08-25** on branch **`current-main`**.
+This guide describes the repository as reconciled on **2026-08-29** on branch **`current-main`**.
 
 - Repository: `/Users/dzikryaji/Documents/code/Swift/Kida`
 - Branch created for this snapshot: `current-main`
 - Branch point: `ecd14bc` (`Update team members in README`), also `main` and `origin/main` at inspection time
 - Accepted Phase 0 baseline: `ba775da78666f2a188afe15837d7bd2d67b43cb9` (`docs: add architecture and sequential TDD refactoring plan`), created by the human maintainer
 - Verified Phase 0 execution checkpoint: `9ada58a071d65ebdfe55ae71e45eaa7034e2dd49` (`chore: record phase 0 baseline verification`)
-- Phase 1 state: test targets, dependency seams, shared fixtures, and verification records are present in the working tree and await the required human-created checkpoint
+- Phase 1 checkpoint: `38118d9` (`test: establish client and server characterization harnesses`) verified
+- Phase 2 checkpoint: `c8c9dce` (`refactor: extract deterministic domain policies`) verified
+- Phase 3 state: adapter refactoring and technical exit gates are complete in the working tree and await the required human-created checkpoint
 - Xcode used to verify the app: Xcode 26.6, build 17F113
 - Verification: unsigned Debug build for a generic iOS device succeeded with the iPhoneOS 26.5 SDK
 - Important provenance: the initial audit observed pre-existing uncommitted app changes. Before the accepted baseline was created, the user directed that unrelated app changes be restored. Commit `ba775da` adds only this guide and `REFACTORING_TDD_PLAN.md`; its production source tree therefore matches parent `ecd14bc`. Claims originating from the earlier live-tree audit must be reverified against this reproducible baseline during characterization and the mandatory final architecture reconciliation.
@@ -137,27 +139,32 @@ Kida/
 │   ├── Models/PersonaModels.swift Persona, emotion and voice contracts
 │   ├── Models/ConversationModels.swift Chat request/response contracts
 │   └── Policy/*.swift             Pure label, risk, personality, persona and safety policy
+├── Application/
+│   ├── Conversation/             Fact retrieval, response validation, grounded-chat port
+│   ├── Persistence/              Image and scanned-item ports
+│   ├── VisualUnderstanding/      Cascade, facts, DTOs, provider port
+│   └── Voice/                    Synthesis and playback ports
 ├── Infrastructure/
-│   └── Image/CapturedImagePayload.swift UIKit image adapter
+│   ├── AI/                       Apple grounded chat and Foundation Models tool
+│   ├── Audio/                    AVAudioPlayer/session adapter
+│   ├── Image/                    Captured-image and JPEG adapters
+│   ├── Network/                  Mac, Gemini, ElevenLabs, HTTP DTO/config adapters
+│   └── Persistence/              SwiftData and filesystem adapters
 ├── Models/
 │   ├── KidaModels.swift           Detection/segmentation contracts and coordinate math
 │   ├── ScannedItem.swift          SwiftData entity
 │   └── SAM2_*.mlpackage           Three-stage Core ML SAM 2 models
-├── Repository/
-│   ├── ImageRepository.swift      App-container file persistence
-│   └── ScannedItemRepository.swift SwiftData CRUD and image coordination
 ├── Service/
 │   ├── ARPlacementService.swift   Raycast/fallback placement
 │   ├── SAM2ObjectSegmenter.swift  SAM runtime and hybrid wrapper
 │   ├── VisionObjectSegmenter.swift Vision fallback implementation
-│   ├── ObjectIntelligenceServices.swift Mac/Gemini cascade and local facts
-│   ├── HTTPTransport.swift         Injectable HTTP boundary
+│   ├── HTTPTransport.swift        Typed URLSession transport boundary
+│   ├── FoundationPersonaGenerator.swift Compatibility facade over grounded chat
 │   ├── ScanTiming.swift            Injectable clock and phrase choice
-│   ├── FoundationPersonaGenerator.swift Foundation Models orchestration and policy adapters
+│   ├── ObjectVoice.swift          Compatibility coordinator for synthesis/playback
 │   ├── ObjectPersonality.swift    Compatibility delegates and AR bridges
-│   ├── ObjectVoice.swift          ElevenLabs request and audio playback
+│   ├── StickerService.swift       Focused Mac sticker HTTP client
 │   ├── SpeechRecognitionService.swift Apple ASR lifecycle
-│   ├── StickerService.swift       Mac sticker client
 │   └── supporting factories/loggers/normalizers
 ├── View/
 │   ├── RootView.swift             Splash/onboarding/main state machine
@@ -171,9 +178,17 @@ Kida/
 └── Assets.xcassets/               App icon, splash and sample assets
 
 Server/
-├── kida_vlm_server.py             HTTP API, safety policy, RAG, VLM process adapter
-├── mlx_vlm_runner.py              MLX CLI adapter and object-card sanitizer
-├── sticker_service.py             BiRefNet cutout, outline, crop and LRU cache
+├── kida_vlm_server.py             HTTP transport, routes and composition root
+├── kida_config.py                Environment/CLI configuration
+├── fact_retrieval.py             Retrieval ports, merge and safety policy
+├── local_fact_store.py           Curated JSON fact adapter
+├── tavily_fact_retriever.py      Optional remote fact adapter and cache
+├── fastvlm_subprocess.py         Prompt/temporary-file/subprocess adapter
+├── heuristic_card_provider.py    Heuristic card and sanitation adapter
+├── mlx_vlm_runner.py             MLX CLI adapter and object-card sanitizer
+├── sticker_adapter.py            Lazy optional-backend boundary
+├── sticker_cache.py              Thread-safe in-memory LRU
+├── sticker_service.py            BiRefNet cutout, outline and crop implementation
 ├── object_facts.json              Server-side curated facts
 ├── tests/                         pytest policy, HTTP and contract characterization
 ├── requirements-dev.txt           Test-only pytest/coverage dependencies
@@ -298,8 +313,8 @@ Decoding is intentionally lenient. Missing identity fields reduce confidence, un
 
 `CascadingVisualUnderstandingProvider` tries providers in this exact order:
 
-1. `MacVLMVisualUnderstandingProvider` when `VLMServerURL` is valid.
-2. `GeminiVisualUnderstandingProvider` when `GeminiAPIKey` is valid.
+1. `MacVLMClient` when `VLMServerURL` is valid.
+2. `GeminiClient` when `GeminiAPIKey` is valid.
 
 Unavailable providers are skipped; a failed Mac request falls through to Gemini. If all visual providers fail, scan creation continues with label `object` plus local generic facts.
 
@@ -307,7 +322,7 @@ The client normalizes and resizes the full image to a maximum edge of 896 pixels
 
 ### Persona policy
 
-`FoundationPersonaGenerator.makePersona` delegates deterministic construction to `PersonaPolicy`; it does not ask the Apple model to invent a scan persona. The policy:
+`FoundationPersonaGenerator` is now a thin compatibility facade over `AppleGroundedChatService` for conversation. Scan-time persona creation delegates deterministic construction directly to `PersonaPolicy`; it does not ask the Apple model to invent a scan persona. The policy:
 
 1. normalizes the label;
 2. resolves risk locally from label plus visible evidence;
@@ -350,9 +365,9 @@ This is a prototype safety policy, not a substitute for a formal child-safety, p
 
 `SpeechRecognitionService` owns `SFSpeechRecognizer`, `AVAudioEngine`, recognition request/task, permission flow, transcript callbacks and audio-session cleanup. The UI starts listening, streams the best transcript into the text field, stops, and automatically sends the final transcript. Microphone or speech denial disables this interaction; typed questions remain available.
 
-`ObjectVoice` calls `https://api.elevenlabs.io/v1/text-to-speech/{voiceID}` with model `eleven_multilingual_v2`. It chooses a concrete voice from the scan-locked gender and initial emotion. Later chat emotions change the face/performance direction but not the character's identity. Each preferred voice has a free-tier-safe fallback. Voice family changes stability and similarity settings.
+`ObjectVoice` coordinates two injected application ports. `ElevenLabsVoiceService` calls `https://api.elevenlabs.io/v1/text-to-speech/{voiceID}` with model `eleven_multilingual_v2`. It chooses a concrete voice from the scan-locked gender and initial emotion. Later chat emotions change the face/performance direction but not the character's identity. Each preferred voice has a free-tier-safe fallback. Voice family changes stability and similarity settings.
 
-Returned MP3 bytes play through `AVAudioPlayer` with a spoken-audio playback session that ducks other audio. With no valid ElevenLabs key, speech is a silent no-op. The README mentions `AVSpeechSynthesizer` fallback, but the current `ObjectVoice` implementation does not provide one.
+Returned MP3 bytes pass to `AVAudioPlaybackService` and play through `AVAudioPlayer` with a spoken-audio playback session that ducks other audio. With no valid ElevenLabs key, speech is a silent no-op. The README mentions `AVSpeechSynthesizer` fallback, but the current `ObjectVoice` implementation does not provide one.
 
 ## 13. Persistence and collection
 
@@ -368,7 +383,7 @@ ScannedItem
 └── date: Date
 ```
 
-Image bytes are stored separately under the app's Documents directory in `ScannedImages/`. `ImageRepository` detects JPEG, PNG, GIF and HEIC signatures for file extensions, saves UUID filenames, and supports load/delete/replace. `ScannedItemRepository` coordinates file operations with SwiftData CRUD.
+Image bytes are stored separately under the app's Documents directory in `ScannedImages/`. `FileImageRepository` detects JPEG, PNG, GIF and HEIC signatures for file extensions, saves UUID filenames, and supports load/delete/replace. `SwiftDataScannedItemRepository` coordinates file operations with SwiftData CRUD.
 
 Saving builds the display name from the normalized object label, builds a description from greeting/facts/visual summary, requests a sticker, inserts the row, saves the model context, and removes the live AR object. A failed sticker does not fail the save: the raw photo is still persisted and becomes the UI fallback.
 
@@ -389,19 +404,19 @@ The current iOS `StickerService` only calls the configured Mac `/object/sticker`
 | `POST /object/retrieve` | same | Question-time local/Tavily facts |
 | `POST /object/sticker` | same | BiRefNet transparent outlined PNG |
 
-The base server can start with the Python standard library. Object understanding follows this sequence:
+The base server can start with the Python standard library. `kida_vlm_server.py` is the transport and composition root: configuration, fact retrieval, Tavily, subprocess VLM, heuristic cards, sticker loading and sticker caching live in focused sibling adapters. Object understanding follows this sequence:
 
 1. decode the base64 image and detector hint;
-2. if `KIDA_FASTVLM_COMMAND` exists, write temporary image/prompt files and execute it;
-3. otherwise, or on VLM failure, create a heuristic card;
-4. sanitize label, character, risk, personality, voice and arrays;
-5. retrieve curated facts from `object_facts.json`;
-6. optionally add filtered Tavily facts for safe objects;
+2. `FastVLMSubprocessAdapter` writes temporary image/prompt files and executes `KIDA_FASTVLM_COMMAND` when configured;
+3. otherwise, or on VLM failure, `HeuristicCardProvider` creates a fallback card;
+4. `HeuristicCardProvider` sanitizes label, character, risk, personality, voice and arrays;
+5. `FactRetrievalService` obtains curated facts from `LocalFactStore`;
+6. optionally merge filtered Tavily results from `TavilyFactRetriever` for safe objects;
 7. return camelCase JSON matching Swift `Codable` models.
 
 `mlx_vlm_runner.py` adapts `mlx_vlm.generate`, resizes/exif-normalizes input, handles CLI-version flag differences, recovers full or partial JSON, sanitizes it, and prints one object card. The default launcher uses `mlx-community/Qwen3-VL-4B-Instruct-3bit`; alternate scripts configure Apple FastVLM or SmolVLM.
 
-Sticker generation auto-selects a PyTorch BiRefNet backend when available, otherwise rembg/ONNX. It downsizes, creates alpha, adds a white dilated outline, tight-crops, returns PNG, and keeps a 64-entry in-memory SHA-256 LRU cache. Model warm-up runs in a background thread unless disabled.
+`StickerAdapter` lazily loads the optional backend so importing the base server never imports PyTorch, rembg or Pillow. `sticker_service.py` auto-selects PyTorch BiRefNet when available, otherwise rembg/ONNX; it downsizes, creates alpha, adds a white dilated outline and tight-crops. `StickerResultCache` owns the thread-safe 64-entry in-memory SHA-256 LRU. Model warm-up runs in a background thread unless disabled.
 
 ## 15. Configuration and secrets
 
@@ -434,9 +449,9 @@ Security reality: Gemini and ElevenLabs keys are expanded into the app bundle an
 
 - Product/user-facing name: **Kida**.
 - Swift types and files use UpperCamelCase; members use lowerCamelCase.
-- Layer directories are singular: `View`, `ViewModel`, `Service`, `Repository`, `Models`, `AR`.
+- Layer directories are singular: `Domain`, `Application`, `Infrastructure`, `View`, `ViewModel`, `Service`, `Models`, and `AR`. New external adapters belong under `Infrastructure`; application ports and orchestration belong under `Application`.
 - Capability protocols use `-ing`/`-Providing`/`-Servicing`: `ObjectSegmenting`, `PersonaGenerating`, `VisualUnderstandingProviding`, `ARPlacementServicing`.
-- Implementations use descriptive technology prefixes: `SAM2ObjectSegmenter`, `VisionObjectSegmenter`, `MacVLMVisualUnderstandingProvider`, `GeminiVisualUnderstandingProvider`.
+- Implementations use descriptive technology prefixes: `SAM2ObjectSegmenter`, `VisionObjectSegmenter`, `MacVLMClient`, `GeminiClient`.
 - Server code uses Python snake_case; HTTP JSON uses Swift-friendly camelCase.
 - Server environment variables use uppercase `KIDA_...`; client build variables use uppercase names mapped into Pascal/camel Info.plist keys.
 - RealityKit lookup names are stable string contracts (`kida.character`, `face`, `bubble`, named face parts). Treat changes as migrations.
@@ -484,7 +499,7 @@ Minimum behavioral acceptance checklist:
 
 These are observations of the current implementation, not hypothetical redesign suggestions:
 
-1. Phase 1 is not yet captured in its required human-created commit, so its working-tree test/seam additions are not yet a portable immutable snapshot.
+1. Phase 3 has passed its technical exit gates but is not yet captured in the required human-created checkpoint, so the adapter snapshot is not immutable yet.
 2. The README says SAM has a Vision fallback, but the default `ScanViewModel` injects SAM only. `HybridObjectSegmenter` must be wired for that claim to be true.
 3. README/server comments describe on-device sticker fallback, but the current client has remote-only sticker generation.
 4. README describes `AVSpeechSynthesizer` fallback, but current TTS is ElevenLabs or silence.
@@ -508,9 +523,9 @@ At documentation time:
 
 - Xcode discovers three targets (`Kida`, `KidaTests`, `KidaUITests`) and one generated `Kida` scheme.
 - An unsigned Debug build for generic iOS using SDK 26.5 completed with `** BUILD SUCCEEDED **`.
-- The Phase 1 local gate passes 27 Python tests, 21 Swift unit/contract tests, one XCUITest navigation smoke test, and the unsigned generic-iOS build.
+- The Phase 3 local gate passes 75 Python tests, 92 Swift unit/contract tests, one XCUITest navigation smoke test, and the unsigned generic-iOS build.
 - Xcode emits the recorded concurrency warnings plus the `UIRequiresFullScreen` iOS 26 deprecation warning; none is suppressed.
-- The pending Phase 1 snapshot contains 132 tracked-or-intended files on disk, including 48 Swift and 7 Python files. Phase 0 remains the last immutable checkpoint until the human commit.
+- The pending Phase 3 snapshot removes the catch-all iOS intelligence service and splits client/server external systems into focused, independently tested adapters.
 - Repository disk usage was about 300 MB; bundled SAM model content was about 90 MB and AR USDZ models about 36 MB.
 - The structured Python suite collects without Pillow or ML dependencies because Pillow is imported only at the image-processing boundary; follow `TESTING.md` using `Server/requirements-dev.txt`.
 

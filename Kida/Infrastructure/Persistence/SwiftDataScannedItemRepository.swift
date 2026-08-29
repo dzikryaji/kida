@@ -1,5 +1,5 @@
 //
-//  ScannedItemRepository.swift
+//  SwiftDataScannedItemRepository.swift
 //  Kida
 //
 //  Created by Dzikry Aji Santoso on 08/07/26.
@@ -8,36 +8,11 @@
 import Foundation
 import SwiftData
 
-protocol ScannedItemStoring {
-    func fetchAll(sortByDateDescending: Bool) throws -> [ScannedItem]
-    func fetch(matching query: String) throws -> [ScannedItem]
-    func imageData(for item: ScannedItem) -> Data?
-    func segmentedImageData(for item: ScannedItem) -> Data?
-    @discardableResult
-    func add(
-        imageData: Data?,
-        imageSegmentedData: Data?,
-        itemDescription: String,
-        objectName: String,
-        date: Date
-    ) throws -> ScannedItem
-    func update(
-        _ item: ScannedItem,
-        newImageData: Data?,
-        newImageSegmentedData: Data?,
-        itemDescription: String?,
-        objectName: String?,
-        date: Date?
-    ) throws
-    func delete(_ item: ScannedItem) throws
-    func delete(_ items: [ScannedItem]) throws
-}
-
-final class ScannedItemRepository: ScannedItemStoring {
+final class SwiftDataScannedItemRepository: ScannedItemStoring {
     private let modelContext: ModelContext
-    private let imageRepository: ImageRepository
+    private let imageRepository: any ImageStoring
 
-    init(modelContext: ModelContext, imageRepository: ImageRepository = ImageRepository()) {
+    init(modelContext: ModelContext, imageRepository: any ImageStoring = FileImageRepository()) {
         self.modelContext = modelContext
         self.imageRepository = imageRepository
     }
