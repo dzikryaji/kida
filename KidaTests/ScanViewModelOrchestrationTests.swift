@@ -16,8 +16,8 @@ struct ScanViewModelOrchestrationTests {
         let pixelBuffer = try makePixelBuffer()
         let arView = ARView(frame: .zero)
 
-        viewModel.placeObject(at: CGPoint(x: 20, y: 30), pixelBuffer: pixelBuffer, viewSize: CGSize(width: 100, height: 100), in: arView)
-        viewModel.placeObject(at: CGPoint(x: 40, y: 50), pixelBuffer: pixelBuffer, viewSize: CGSize(width: 100, height: 100), in: arView)
+        viewModel.placeObject(at: CGPoint(x: 20, y: 30), pixelBuffer: PixelBufferReference(value: pixelBuffer), viewSize: CGSize(width: 100, height: 100), in: ARViewReference(value: arView))
+        viewModel.placeObject(at: CGPoint(x: 40, y: 50), pixelBuffer: PixelBufferReference(value: pixelBuffer), viewSize: CGSize(width: 100, height: 100), in: ARViewReference(value: arView))
         await waitUntil { !viewModel.isScanning }
 
         #expect(segmenter.segmentCallCount == 1)
@@ -42,9 +42,9 @@ struct ScanViewModelOrchestrationTests {
 
         viewModel.placeObject(
             at: CGPoint(x: 80, y: 90),
-            pixelBuffer: try makePixelBuffer(),
+            pixelBuffer: PixelBufferReference(value: try makePixelBuffer()),
             viewSize: CGSize(width: 200, height: 400),
-            in: arView
+            in: ARViewReference(value: arView)
         )
         await waitUntil { !viewModel.isScanning }
 
@@ -62,14 +62,14 @@ struct ScanViewModelOrchestrationTests {
 
         viewModel.placeObject(
             at: tap,
-            pixelBuffer: try makePixelBuffer(),
+            pixelBuffer: PixelBufferReference(value: try makePixelBuffer()),
             viewSize: CGSize(width: 100, height: 100),
-            in: arView
+            in: ARViewReference(value: arView)
         )
         await waitUntil { !viewModel.isScanning }
 
         #expect(placement.resolvedPoints == [tap])
-        #expect(viewModel.placedAnchor == nil)
+        #expect(viewModel.hasPlacedCharacter == false)
     }
 
     @MainActor
@@ -82,9 +82,9 @@ struct ScanViewModelOrchestrationTests {
 
         viewModel.placeObject(
             at: CGPoint(x: 10, y: 10),
-            pixelBuffer: try makePixelBuffer(),
+            pixelBuffer: PixelBufferReference(value: try makePixelBuffer()),
             viewSize: CGSize(width: 100, height: 100),
-            in: arView
+            in: ARViewReference(value: arView)
         )
         await waitUntil { segmenter.segmentCallCount == 1 }
         viewModel.cancelActiveScan()
@@ -100,7 +100,7 @@ struct ScanViewModelOrchestrationTests {
         segmenter: any ObjectSegmenting,
         placement: ARPlacementServicing
     ) -> ScanViewModel {
-        ScanViewModel(
+        ScanViewModel(dependencies: ScanDependencies(
             placementService: placement,
             segmenter: segmenter,
             personaGenerator: FakePersonaGenerator(),
@@ -111,7 +111,7 @@ struct ScanViewModelOrchestrationTests {
             phraseChooser: FirstScanPhraseChooser(),
             prepareCharacter: {},
             shouldPrepareDependencies: false
-        )
+        ))
     }
 
     private func makePixelBuffer() throws -> CVPixelBuffer {

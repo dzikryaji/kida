@@ -13,7 +13,8 @@ This guide describes the repository as reconciled on **2026-08-29** on branch **
 - Verified Phase 0 execution checkpoint: `9ada58a071d65ebdfe55ae71e45eaa7034e2dd49` (`chore: record phase 0 baseline verification`)
 - Phase 1 checkpoint: `38118d9` (`test: establish client and server characterization harnesses`) verified
 - Phase 2 checkpoint: `c8c9dce` (`refactor: extract deterministic domain policies`) verified
-- Phase 3 state: adapter refactoring and technical exit gates are complete in the working tree and await the required human-created checkpoint
+- Phase 3 checkpoint: `e2f21a9` (`refactor: split external service adapters`) verified
+- Phase 4 orchestration/MVVM work is technically complete but unstaged/uncommitted; physical-device smoke and the human checkpoint remain pending
 - Xcode used to verify the app: Xcode 26.6, build 17F113
 - Verification: unsigned Debug build for a generic iOS device succeeded with the iPhoneOS 26.5 SDK
 - Important provenance: the initial audit observed pre-existing uncommitted app changes. Before the accepted baseline was created, the user directed that unrelated app changes be restored. Commit `ba775da` adds only this guide and `REFACTORING_TDD_PLAN.md`; its production source tree therefore matches parent `ecd14bc`. Claims originating from the earlier live-tree audit must be reverified against this reproducible baseline during characterization and the mandatory final architecture reconciliation.
@@ -41,19 +42,21 @@ The app currently targets English. Typed input and visible bubble text provide a
 ```mermaid
 flowchart LR
     Child[Child] --> UI[SwiftUI views]
-    UI --> VM[ScanViewModel]
-    VM --> AR[ARKit + RealityKit]
-    VM --> SEG[Core ML SAM 2]
-    VM --> VLM[Visual-understanding cascade]
+    UI --> VM[ScanViewModel presentation adapter]
+    VM --> FLOW[Scan / conversation / save coordinators]
+    FLOW --> SCENE[CharacterSceneController]
+    SCENE --> AR[ARKit + RealityKit]
+    FLOW --> SEG[Core ML SAM 2]
+    FLOW --> VLM[Visual-understanding cascade]
     VLM --> MAC[Optional Mac Python server]
     VLM --> GEMINI[Gemini REST fallback]
     MAC --> MLX[MLX VLM / heuristic card]
     MAC --> RAG[Local facts + optional Tavily]
-    VM --> AFM[Apple Foundation Models]
+    FLOW --> AFM[Apple Foundation Models]
     AFM --> RAG
-    VM --> TTS[ElevenLabs REST + AVAudioPlayer]
+    FLOW --> TTS[ElevenLabs REST + AVAudioPlayer]
     UI --> ASR[Apple Speech + AVAudioEngine]
-    VM --> DATA[SwiftData + image files]
+    FLOW --> DATA[SwiftData + image files]
     MAC --> STICKER[BiRefNet sticker service]
     STICKER --> DATA
 ```
@@ -130,6 +133,7 @@ Kida/
 ├── KidaApp.swift                  App entry and SwiftData container
 ├── AR/
 │   ├── ARViewContainer.swift      SwiftUI ↔ RealityKit bridge and scan tap
+│   ├── CharacterSceneController.swift  RealityKit scene lifecycle behind opaque IDs
 │   ├── CharacterEntityFactory.swift  Live face/accessory/bubble entity factory
 │   ├── BubbleEntityFactory.swift  Older/alternate bubble implementation
 │   ├── FaceEntityFactory.swift    Older/alternate face implementation and AI bridges
@@ -140,8 +144,10 @@ Kida/
 │   ├── Models/ConversationModels.swift Chat request/response contracts
 │   └── Policy/*.swift             Pure label, risk, personality, persona and safety policy
 ├── Application/
-│   ├── Conversation/             Fact retrieval, response validation, grounded-chat port
-│   ├── Persistence/              Image and scanned-item ports
+│   ├── AppDependencies.swift     App composition and scan dependency graph
+│   ├── Scan/                     Session, frame, placement, thinking and persona coordination
+│   ├── Conversation/             Conversation coordinator, facts, validation and grounded-chat port
+│   ├── Persistence/              Collection-saving use case plus image/item ports
 │   ├── VisualUnderstanding/      Cascade, facts, DTOs, provider port
 │   └── Voice/                    Synthesis and playback ports
 ├── Infrastructure/
@@ -150,6 +156,8 @@ Kida/
 │   ├── Image/                    Captured-image and JPEG adapters
 │   ├── Network/                  Mac, Gemini, ElevenLabs, HTTP DTO/config adapters
 │   └── Persistence/              SwiftData and filesystem adapters
+├── Model/
+│   └── ScanViewState.swift       Typed presentation phase/event/state reducer
 ├── Models/
 │   ├── KidaModels.swift           Detection/segmentation contracts and coordinate math
 │   ├── ScannedItem.swift          SwiftData entity
@@ -173,7 +181,7 @@ Kida/
 │   ├── CollectionView.swift       Persistent grid and deletion
 │   └── overlays/components        Confirmation and collection presentation
 ├── ViewModel/
-│   ├── ScanViewModel.swift        Central scan/AI/AR/save orchestrator
+│   ├── ScanViewModel.swift        Presentation state, UI intents and effect mapping
 │   └── CollectionViewModel.swift  Collection presentation logic
 └── Assets.xcassets/               App icon, splash and sample assets
 
@@ -212,7 +220,7 @@ Refactoring/                       Sequential execution state, evidence and audi
 
 ## 7. App lifecycle and navigation
 
-`KidaApp` creates a `WindowGroup`, forces light mode, and installs one SwiftData model container for `ScannedItem`.
+`KidaApp` creates the production `AppDependencies` composition once, creates a `WindowGroup`, forces light mode, and installs one SwiftData model container for `ScannedItem`.
 
 `RootView` owns a three-state state machine:
 
@@ -220,7 +228,7 @@ Refactoring/                       Sequential execution state, evidence and audi
 2. `onboarding`: shown after the splash on every current launch; no completion value is persisted.
 3. `main`: create `ContentView` with the environment `ModelContext`.
 
-`ContentView` owns one long-lived `ScanViewModel` and two tabs: Scan and Collection. The initial selected tab is currently **Collection**, not Scan. The tab bar hides while a scan is running, an AR object is placed, or collection detail is open.
+`RootView` owns one long-lived injected `ScanViewModel`; `ContentView` observes it and presents two tabs: Scan and Collection. The initial selected tab is currently **Collection**, not Scan. The tab bar hides while a scan is running, an AR object is placed, or collection detail is open.
 
 The collection search and filter buttons are visually present but have empty actions. Repository and view-model search support exists, but it is not wired to those controls.
 
@@ -231,23 +239,26 @@ sequenceDiagram
     participant U as Child
     participant V as ScanView/ARView
     participant VM as ScanViewModel
+    participant C as Scan coordinators
     participant S as SAM2
-    participant A as AR placement
+    participant A as CharacterSceneController
     participant I as VLM cascade
     participant P as Persona policy
     participant T as ElevenLabs
 
     U->>V: Frame object and tap
-    V->>VM: Center point + ARFrame pixel buffer
-    VM->>S: Segment at normalized center point
-    S-->>VM: Mask stats / nil
-    VM->>A: Raycast at mask centroid or center fallback
-    A-->>VM: World anchor
-    VM->>V: Neutral face + thinking bubbles
-    VM->>I: Whole-frame JPEG + center focus hint
-    I-->>VM: ObjectIntelligenceCard + facts
-    VM->>P: Deterministic persona/risk mapping
-    VM->>V: Accessory + expression + greeting bubble
+    V->>VM: Center point + opaque frame/AR references
+    VM->>C: Start typed scan session
+    C->>S: Segment at normalized center point
+    S-->>C: Mask stats / nil
+    C->>A: Place at mask centroid or center fallback
+    A-->>VM: Opaque scene ID
+    VM->>A: Neutral face + thinking bubbles
+    C->>I: Whole-frame JPEG + center focus hint
+    I-->>C: ObjectIntelligenceCard + facts
+    C->>P: Deterministic persona/risk mapping
+    C-->>VM: Resolved character
+    VM->>A: Accessory + expression + greeting bubble
     VM->>T: Prepare greeting speech
     T-->>U: Character voice
 ```
@@ -256,26 +267,26 @@ Detailed behavior:
 
 1. `ARViewContainer` starts `ARWorldTrackingConfiguration`, detects vertical planes, and enables scene reconstruction mesh when supported.
 2. The visible center guide is the target. Any allowed tap starts a scan, but the tap location itself is ignored; the exact center of the AR view is passed to the view model.
-3. The current `ARFrame.capturedImage` is retained behind `CapturedImagePayload`; UIKit is unwrapped only by infrastructure adapters, while compressed JPEG data is retained for saving.
+3. `ScanViewModel` forwards opaque `PixelBufferReference` and `ARViewReference` values. `CoreImageScanFrameCapturer` immediately captures the current frame as `CapturedImagePayload`, and the same payload is reused during asynchronous segmentation and saving.
 4. `SAMAnchorMath` converts the screen point to bottom-left-origin normalized image coordinates.
 5. The default injected segmenter is `SAM2ObjectSegmenter`. It runs three bundled Core ML models: image encoder, point-prompt encoder, and mask decoder. It chooses the highest-scoring mask and derives normalized bounds, centroid and area.
 6. If segmentation fails, placement falls back to the center guide. If it succeeds, the mask centroid becomes the placement screen point.
-7. `ARPlacementService` tries existing vertical plane geometry, then an estimated vertical plane, then places an anchor 0.3 meters along the camera ray.
+7. `CharacterSceneController`, through `ScanPlacementCoordinator` and `ARPlacementService`, tries existing vertical plane geometry, then an estimated vertical plane, then places an anchor 0.3 meters along the camera ray. The ViewModel receives only an opaque `CharacterSceneID`.
 8. A neutral face appears immediately. Word-by-word thinking bubbles hide VLM latency.
 9. The whole camera frame is sent for visual understanding with a fixed normalized center focus region. The segmentation crop is not sent to the VLM.
 10. The resolved persona swaps in a personality accessory and one of three face expressions, presents a greeting, and requests speech.
 
-Concurrency/race control is deliberate. `isScanning`, `isUnderstandingObject`, and `placedAnchor` disable extra taps. `faceBuildGeneration` and `personaBuildGeneration` invalidate stale asynchronous work. Bubble tasks are cancelled when a scan is removed or superseded. Prepared TTS also carries a generation number so stale audio is ignored.
+Concurrency/race control is deliberate. `ScanViewState` derives scan/understanding/reply/save eligibility; `ScanSessionCoordinator` owns the active identity, registered child tasks, cancellation, and stale-result rejection. `CharacterSceneController` independently rejects stale face replacement and owns entity cleanup. Prepared TTS also carries a generation number so stale audio is ignored.
 
 ### Segmentation nuance
 
-`HybridObjectSegmenter` exists and falls back from SAM 2 to `VisionObjectSegmenter`, but `ScanViewModel` currently defaults to `SAM2ObjectSegmenter()` directly. Therefore the production default scan path does **not** use the Vision fallback claimed in parts of `README.md`. To enable it, inject `HybridObjectSegmenter()` as the initializer default or at construction.
+`HybridObjectSegmenter` exists and falls back from SAM 2 to `VisionObjectSegmenter`, but production `AppDependencies` currently composes `SAM2ObjectSegmenter()` directly. Therefore the production default scan path does **not** use the Vision fallback claimed in parts of `README.md`. To enable it, compose `HybridObjectSegmenter()` in `AppDependencies` after a failing behavior test and product approval.
 
 `VisionObjectSegmenter` uses `VNGenerateForegroundInstanceMaskRequest`, scores instances by target proximity/area, and can generate a tinted preview. The live scan requests `includePreview: false` for speed.
 
 ## 9. AR character system
 
-The live path uses `CharacterEntityFactory`. A placement anchor owns one entity named `kida.character`; that entity has `BillboardComponent`, so the whole face and bubble continuously face the camera. Its replaceable children are named `face` and `bubble`.
+The live path uses `CharacterSceneController` backed by `CharacterEntityFactory`. The controller owns anchors, replaceable faces/bubbles, accessory state and cleanup. A placement anchor owns one entity named `kida.character`; that entity has `BillboardComponent`, so the whole face and bubble continuously face the camera. Its replaceable children are named `face` and `bubble`.
 
 The base face is assembled asynchronously from `eyes.usdz`, a mirrored pair of `eyebrow.usdz`, and `mouth.usdz`. It is cached/prewarmed. Expressions transform the mouth, eyebrows and eye separation. Blinking runs in cancellable per-face tasks.
 
@@ -336,7 +347,7 @@ Strong local taxonomy matches may override a lazy VLM personality. Contextual ri
 
 ## 11. Conversation, grounding and safety
 
-Typed questions go directly from `ScanView` to `ScanViewModel.sendMessage`. Spoken questions are transcribed into the same text path.
+Typed questions go from `ScanView` to the `ScanViewModel` intent, which delegates history, duplicate protection, cancellation, and response generation to `ConversationCoordinator`. Spoken questions are transcribed into the same text path.
 
 On iOS 26+, normal answers use `LanguageModelSession` from Apple Foundation Models and a generated structured schema. The prompt includes the object card, persona, retrieved facts, and the last four chat turns. Answers are limited to short child-friendly speech and must declare grounding plus used facts.
 
@@ -385,7 +396,7 @@ ScannedItem
 
 Image bytes are stored separately under the app's Documents directory in `ScannedImages/`. `FileImageRepository` detects JPEG, PNG, GIF and HEIC signatures for file extensions, saves UUID filenames, and supports load/delete/replace. `SwiftDataScannedItemRepository` coordinates file operations with SwiftData CRUD.
 
-Saving builds the display name from the normalized object label, builds a description from greeting/facts/visual summary, requests a sticker, inserts the row, saves the model context, and removes the live AR object. A failed sticker does not fail the save: the raw photo is still persisted and becomes the UI fallback.
+`CollectionSavingUseCase` builds the display name from the normalized object label, builds a description from greeting/facts/visual summary, requests or reuses a sticker, inserts through `ScannedItemStoring`, and reports a typed result. `ScanView` supplies the environment `ModelContext` adapter; the ViewModel removes the live AR object only after successful persistence. A failed sticker does not fail the save: the raw photo is still persisted and becomes the UI fallback.
 
 The collection is newest-first in a two-column grid. Detail supports original/sticker comparison. Long-press deletion removes both files and the SwiftData row.
 
@@ -499,8 +510,8 @@ Minimum behavioral acceptance checklist:
 
 These are observations of the current implementation, not hypothetical redesign suggestions:
 
-1. Phase 3 has passed its technical exit gates but is not yet captured in the required human-created checkpoint, so the adapter snapshot is not immutable yet.
-2. The README says SAM has a Vision fallback, but the default `ScanViewModel` injects SAM only. `HybridObjectSegmenter` must be wired for that claim to be true.
+1. Phase 4 orchestration work passes its technical gates but is unstaged/uncommitted; the required human checkpoint and physical-device smoke are still pending, so this interim snapshot is not immutable yet.
+2. The README says SAM has a Vision fallback, but production `AppDependencies` composes SAM only. `HybridObjectSegmenter` must be wired for that claim to be true.
 3. README/server comments describe on-device sticker fallback, but the current client has remote-only sticker generation.
 4. README describes `AVSpeechSynthesizer` fallback, but current TTS is ElevenLabs or silence.
 5. Collection search/filter buttons are placeholders even though repository search logic exists.
@@ -512,7 +523,7 @@ These are observations of the current implementation, not hypothetical redesign 
 11. `INTEGRATION_NOTES.md` still says several AI files are unwired, but the filesystem-synchronized Xcode target now compiles them and `ScanViewModel` calls them.
 12. Duplicate/alternate face and bubble factories increase the chance of editing the wrong implementation.
 13. The app is roughly 300 MB in the repository, dominated by Core ML weights and USDZ assets; cloning, app size and device memory/performance should be monitored.
-14. A full unsigned device build succeeds, but camera/AR/ASR/TTS/VLM/sticker behavior still requires physical-device and service integration testing.
+14. A full unsigned device build succeeds, but camera/AR/ASR/TTS/VLM/sticker behavior still requires physical-device and service integration testing; the registered iPhone 26.6 was offline at Phase 4 close.
 15. Onboarding completion is not persisted, despite the earlier guide/acceptance claim that later launches skip it.
 16. Swift 6 migration is blocked by recorded SAM2 model/helper isolation warnings, Vision `CVPixelBuffer` Sendable/await warnings, and `AIDebugLogger` isolation warnings.
 17. The current heuristic server response uses the grammatically incorrect phrases “a object” and “as a object”; contract fixtures preserve this until a lower-priority gap test approves correction.
@@ -523,9 +534,9 @@ At documentation time:
 
 - Xcode discovers three targets (`Kida`, `KidaTests`, `KidaUITests`) and one generated `Kida` scheme.
 - An unsigned Debug build for generic iOS using SDK 26.5 completed with `** BUILD SUCCEEDED **`.
-- The Phase 3 local gate passes 75 Python tests, 92 Swift unit/contract tests, one XCUITest navigation smoke test, and the unsigned generic-iOS build.
-- Xcode emits the recorded concurrency warnings plus the `UIRequiresFullScreen` iOS 26 deprecation warning; none is suppressed.
-- The pending Phase 3 snapshot removes the catch-all iOS intelligence service and splits client/server external systems into focused, independently tested adapters.
+- The Phase 4 local gate passes 75 Python tests, the expanded Swift unit/contract suite and one XCUITest navigation smoke test in the complete iOS scheme, plus the unsigned generic-iOS build.
+- Final Phase 4 incremental gates emit the carried `UIRequiresFullScreen` iOS 26 deprecation warning and a non-failing LLDB debugger-store diagnostic; earlier clean-build evidence retains the known SAM/Vision/logger concurrency warnings. None is suppressed.
+- The pending Phase 4 snapshot adds typed presentation state and focused scan, conversation, save, and scene owners; `ScanViewModel` falls from 925 to 490 lines and no longer imports platform scene/image/persistence frameworks or constructs adapters.
 - Repository disk usage was about 300 MB; bundled SAM model content was about 90 MB and AR USDZ models about 36 MB.
 - The structured Python suite collects without Pillow or ML dependencies because Pillow is imported only at the image-processing boundary; follow `TESTING.md` using `Server/requirements-dev.txt`.
 

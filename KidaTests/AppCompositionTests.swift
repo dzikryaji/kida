@@ -1,0 +1,39 @@
+import Testing
+@testable import Kida
+
+
+@Suite("Application composition root")
+struct AppCompositionTests {
+    @MainActor
+    @Test("Live scan composition preserves every concrete default and provider order")
+    func liveScanDefaults() throws {
+        let dependencies = AppDependencies.live(processArguments: [])
+        let scan = dependencies.scan
+
+        #expect(scan.placementService is ARPlacementService)
+        #expect(scan.segmenter is SAM2ObjectSegmenter)
+        #expect(scan.personaGenerator is FoundationPersonaGenerator)
+        #expect(scan.stickerService is StickerService)
+        #expect(scan.voice is ObjectVoice)
+        #expect(scan.clock is SystemScanClock)
+        #expect(scan.phraseChooser is RandomScanPhraseChooser)
+        #expect(scan.shouldPrepareDependencies)
+
+        let cascade = try #require(scan.understanding as? CascadingVisualUnderstandingProvider)
+        #expect(cascade.providers.count == 2)
+        #expect(cascade.providers[0] is MacVLMClient)
+        #expect(cascade.providers[1] is GeminiClient)
+    }
+
+    @MainActor
+    @Test("UI smoke composition disables expensive dependency preparation only")
+    func uiSmokeDefaults() {
+        let scan = AppDependencies.live(
+            processArguments: ["-kida-ui-smoke-test"]
+        ).scan
+
+        #expect(scan.shouldPrepareDependencies == false)
+        #expect(scan.segmenter is SAM2ObjectSegmenter)
+        #expect(scan.understanding is CascadingVisualUnderstandingProvider)
+    }
+}

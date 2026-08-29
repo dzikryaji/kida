@@ -1,17 +1,17 @@
 # Refactoring execution state
 
 - Initiative status: Active
-- Active phase: Phase 3
-- Phase status: Awaiting human checkpoint
+- Active phase: Phase 4
+- Phase status: Technical Complete — awaiting human checkpoint and physical-device smoke
 - Active task: None
-- Task status: Complete
-- Blocked on: None
+- Task status: P4-T14 complete
+- Blocked on: Human-created Phase 4 checkpoint and physical-device smoke evidence; Aji’s iPhone 26.6 is registered but offline.
 - Authoritative branch/worktree: `current-main` at `/Users/dzikryaji/Documents/code/Swift/Kida`
-- Last completed phase: Phase 2
-- Last completed task: P3-T14
-- Last verified Git SHA: `c8c9dce3277da3e2706e8f834abc818b118bfc06`
+- Last completed phase: Phase 3
+- Last completed task: P4-T14
+- Last verified Git SHA: `e2f21a93f60d224edafd3ab238ee1b9d1f1967f5`
 - Human-created commits in active phase: None
-- Required commit checkpoint: Awaiting human commit `refactor: split external service adapters`
+- Required commit checkpoint: Pending after Phase 4 technical exit gate
 - Last updated by/date: Codex / 2026-08-29
 
 ## Lock invariant

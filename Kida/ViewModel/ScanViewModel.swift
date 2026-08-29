@@ -1,73 +1,39 @@
-////
-//  ScanViewModel.swift
-//  Kida
-//
-//  Created by Dzikry Aji Santoso on 06/07/26.
-//
-//
-//  Thin coordinator: holds published UI state and the bubble-text cycling
-//  logic, and wires together SAM segmentation, ARPlacementService (placement
-//  math), and the entity factories (building + animating eyes/bubbles).
-//  Doesn't do raycasting or transform/animation math itself.
-//
-// THIS IS THE NEW SCAN VIEW
-import ARKit
-import RealityKit
 import Combine
-import CoreVideo
-import CoreImage
-import UIKit
+import CoreGraphics
+import Foundation
 
 @MainActor
 class ScanViewModel: ObservableObject {
 
-    @Published private(set) var placedAnchor: AnchorEntity?
-    @Published private(set) var isScanning: Bool = false
+    var hasPlacedCharacter: Bool { viewState.hasPlacedObject }
+    @Published private(set) var viewState = ScanViewState()
+    var isScanning: Bool { viewState.isScanning }
     @Published private(set) var currentPersonality: CharacterEntityFactory.Personality = .caregiver
     @Published private(set) var currentExpression: CharacterEntityFactory.Expression = .sad
     @Published private(set) var capturedImageData: Data?
     @Published private(set) var capturedStickerImageData: Data?
 
-    private let placementService: ARPlacementServicing
-    private let segmenter: ObjectSegmenting
+    private let sceneController: any CharacterSceneControlling
+    private let frameProcessor: any ScanFrameProcessing
 
     // --- AI: persona (VLM + personality) + chat (Foundation Model) + voice (ElevenLabs) ---
-    private let personaGenerator: any PersonaGenerating
-    private let understanding: any VisualUnderstandingProviding
-    private let stickerService: any StickerProviding
+    private let conversationCoordinator: ConversationCoordinator
+    private let personaCoordinator: ScanPersonaCoordinator
+    private let collectionSaving: CollectionSavingUseCase
     private let voice: any ObjectVoicing
     private let clock: any ScanClock
-    private let phraseChooser: any ScanPhraseChoosing
+    private let thinkingCoordinator: ThinkingMessageCoordinator
+    private let sessionCoordinator = ScanSessionCoordinator()
     @Published private(set) var persona: ObjectPersona?
-    @Published private(set) var isReplying = false
-    @Published private(set) var isUnderstandingObject = false
-    private var history: [ChatMessage] = []
-    private var capturedImage: UIImage?
+    var isReplying: Bool { viewState.isReplying }
+    var isUnderstandingObject: Bool { viewState.isUnderstanding }
+    private var capturedImage: CapturedImagePayload?
     private var capturedSegmentation: ObjectSegmentation?
 
-    private weak var currentFace: Entity?
-    private weak var currentBubble: Entity?
-    /// The one entity that owns both the face and the bubble for the
-    /// currently placed object -- see `CharacterEntityFactory`. Replaces
-    /// the old `currentPresentation`, which parented face and bubble as
-    /// two independently-billboarded siblings rather than as parts of a
-    /// single character.
-    private weak var currentCharacter: Entity?
-    private var currentFaceHasPersonalityAccessory = false
-    private var faceBuildGeneration = 0
-    private var personaBuildGeneration = 0
-    private var scanGeneration = 0
     private var thinkingBubbleTask: Task<Void, Never>?
 
-    private let textBubbles = ["Hi im an object", "I can do this", "and do this", "love this"]
-    private var textBubbleIndex = 0
-
     private let faceAnimationDuration: TimeInterval = 0.3
-    private let bubbleAnimationDuration: TimeInterval = 0.3
     private let bubbleAppearDelayAfterFace: TimeInterval = 0.2
-    private let bubbleSlideOffset: Float = 0.03
-    private let bubbleYOffset: Float = CharacterEntityFactory.eyebrowVerticalOffset + 0.10
-    private let bubbleZOffset: Float = 0.025
 
     var collectionItemName: String {
         let rawName = persona?.objectLabel ?? persona?.name ?? "object"
@@ -114,47 +80,30 @@ class ScanViewModel: ObservableObject {
         return parts.isEmpty ? "A scanned \(collectionItemName) from Kida." : parts.joined(separator: "\n\n")
     }
 
-    convenience init() {
-        let isRunningUISmokeTest = ProcessInfo.processInfo.arguments.contains("-kida-ui-smoke-test")
-        self.init(
-            placementService: ARPlacementService(),
-            segmenter: SAM2ObjectSegmenter(),
-            personaGenerator: FoundationPersonaGenerator(),
-            understanding: CascadingVisualUnderstandingProvider(providers: [MacVLMClient(), GeminiClient()]),
-            stickerService: StickerService(),
-            voice: ObjectVoice(),
-            clock: SystemScanClock(),
-            phraseChooser: RandomScanPhraseChooser(),
-            prepareCharacter: { await CharacterEntityFactory.preloadBaseFace() },
-            shouldPrepareDependencies: !isRunningUISmokeTest
+    init(dependencies: ScanDependencies) {
+        self.sceneController = dependencies.sceneController
+        self.frameProcessor = dependencies.frameProcessor
+        self.conversationCoordinator = ConversationCoordinator(
+            personaGenerator: dependencies.personaGenerator
         )
-    }
+        self.personaCoordinator = ScanPersonaCoordinator(
+            understanding: dependencies.understanding,
+            personaGenerator: dependencies.personaGenerator
+        )
+        self.collectionSaving = CollectionSavingUseCase(
+            stickerProvider: dependencies.stickerService
+        )
+        self.voice = dependencies.voice
+        self.clock = dependencies.clock
+        self.thinkingCoordinator = ThinkingMessageCoordinator(
+            clock: dependencies.clock,
+            phraseChooser: dependencies.phraseChooser
+        )
 
-    init(
-        placementService: ARPlacementServicing,
-        segmenter: ObjectSegmenting,
-        personaGenerator: any PersonaGenerating,
-        understanding: any VisualUnderstandingProviding,
-        stickerService: any StickerProviding,
-        voice: any ObjectVoicing,
-        clock: any ScanClock,
-        phraseChooser: any ScanPhraseChoosing,
-        prepareCharacter: @escaping @MainActor @Sendable () async -> Void,
-        shouldPrepareDependencies: Bool = true
-    ) {
-        self.placementService = placementService
-        self.segmenter = segmenter
-        self.personaGenerator = personaGenerator
-        self.understanding = understanding
-        self.stickerService = stickerService
-        self.voice = voice
-        self.clock = clock
-        self.phraseChooser = phraseChooser
-        
-        if shouldPrepareDependencies {
+        if dependencies.shouldPrepareDependencies {
             Task {
-                await self.segmenter.prepare()
-                await prepareCharacter()
+                await self.frameProcessor.prepare()
+                await dependencies.prepareCharacter()
             }
         }
     }
@@ -165,463 +114,196 @@ class ScanViewModel: ObservableObject {
     /// there's no artificial delay layered on top.
     func placeObject(
         at point: CGPoint,
-        pixelBuffer: CVPixelBuffer,
+        pixelBuffer: PixelBufferReference,
         viewSize: CGSize,
-        in arView: ARView
+        in arView: ARViewReference
     ) {
-        guard placedAnchor == nil, !isScanning, !isUnderstandingObject else { return }
+        guard !sceneController.hasPlacedCharacter, viewState.canStartScan else { return }
 
-        scanGeneration += 1
-        let generation = scanGeneration
-        isScanning = true
-        capturedImage = Self.image(from: pixelBuffer)
-        capturedImageData = capturedImage?.jpegData(compressionQuality: 0.82)
+        guard let sessionID = sessionCoordinator.startSession(),
+              viewState.transition(.startScan)
+        else {
+            sessionCoordinator.cancelActiveSession()
+            return
+        }
+        let capturedFrame = frameProcessor.capture(from: pixelBuffer)
+        capturedImage = capturedFrame.image
+        capturedImageData = capturedFrame.jpegData
         capturedStickerImageData = nil
+        collectionSaving.reset()
         capturedSegmentation = nil
 
-        let normalizedGuideCenter = SAMAnchorMath.normalizedTargetPoint(
-            tapInView: point,
-            viewSize: viewSize
-        )
-
-        Task { [weak self, weak arView] in
+        sessionCoordinator.launch(for: sessionID) { [weak self] in
             guard let self else { return }
 
-            let segmentation = await self.segmenter.segment(
-                pixelBuffer: PixelBufferReference(value: pixelBuffer),
-                targetPoint: normalizedGuideCenter,
-                includePreview: false
-            )
-
-            guard generation == self.scanGeneration else { return }
-            guard let arView else {
-                self.isScanning = false
+            let result: ScanFrameResult
+            do {
+                result = try await self.frameProcessor.process(
+                    pixelBuffer: pixelBuffer,
+                    guidePoint: point,
+                    viewSize: viewSize,
+                    capturedFrame: capturedFrame
+                )
+            } catch is CancellationError {
+                return
+            } catch {
+                _ = self.viewState.transition(.placementFailed)
+                self.sessionCoordinator.finishSession(sessionID)
                 return
             }
-            self.capturedSegmentation = segmentation
 
-            // Prefer the segmented object's centroid over the raw tap
-            // point, since that's the actual object the child selected.
-            // Fall back to the tap itself if SAM found nothing there.
-            let anchorScreenPoint: CGPoint
-            if let segmentation {
-                anchorScreenPoint = SAMAnchorMath.screenPoint(
-                    fromNormalizedPoint: segmentation.centroid,
-                    viewSize: viewSize
-                )
-            } else {
+            guard self.sessionCoordinator.isCurrent(sessionID) else { return }
+            self.capturedSegmentation = result.segmentation
+            if result.segmentation == nil {
                 print("SAM segmentation failed, falling back to center guide point")
-                anchorScreenPoint = point
             }
 
-            await self.resolveAndFinalizePlacement(at: anchorScreenPoint, in: arView)
-            guard generation == self.scanGeneration else { return }
-            self.isScanning = false
+            guard let sceneID = self.sceneController.place(
+                at: result.placementPoint,
+                in: arView
+            ), self.viewState.transition(.placementSucceeded) else {
+                _ = self.viewState.transition(.placementFailed)
+                self.sessionCoordinator.finishSession(sessionID)
+                return
+            }
+            await self.setUpPersonaAndFace(in: sceneID)
+            guard self.sessionCoordinator.isCurrent(sessionID) else { return }
+            if self.viewState.isScanning {
+                _ = self.viewState.transition(.placementFailed)
+                self.sessionCoordinator.finishSession(sessionID)
+            }
         }
     }
 
     /// Invalidates an in-flight segmentation result without changing a placed object.
     func cancelActiveScan() {
-        scanGeneration += 1
-        isScanning = false
-    }
-
-    private func resolveAndFinalizePlacement(at screenPoint: CGPoint, in arView: ARView) async {
-        // Guard against a race where the placed object was removed (or
-        // another placement started) while segmentation was running.
-        guard placedAnchor == nil else { return }
-
-        guard let placement = placementService.resolvePlacementTransform(for: screenPoint, in: arView) else {
-            print("Could not resolve a placement, even with fallback")
-            return
-        }
-
-        await finalizePlacement(with: placement, in: arView)
-    }
-
-    private func finalizePlacement(with placement: simd_float4x4, in arView: ARView) async {
-        // Guard against a race where the placed object was removed (or
-        // another placement started) while we were "scanning".
-        guard placedAnchor == nil else { return }
-
-        let anchor = placementService.placeAnchor(at: placement, in: arView)
-        placedAnchor = anchor
-
-        // Put the face on screen immediately. The slow VLM pass enriches the
-        // persona afterward and animates the expression/personality update.
-        await setUpPersonaAndFace(on: anchor)
+        sessionCoordinator.cancelActiveSession()
+        _ = viewState.transition(.cancelScan)
     }
 
     func removePlacedObject() {
         cancelActiveScan()
-        guard let anchor = placedAnchor else { return }
-        faceBuildGeneration += 1
-        personaBuildGeneration += 1
-        if let currentFace {
-            CharacterEntityFactory.stopAnimations(for: currentFace)
-        }
+        guard sceneController.hasPlacedCharacter else { return }
         stopThinkingBubbleAnimation()
-        anchor.removeFromParent()
-        placedAnchor = nil
-        currentFace = nil
-        currentBubble = nil
-        currentCharacter = nil
-        currentFaceHasPersonalityAccessory = false
+        sceneController.remove()
         persona = nil
-        history = []
+        conversationCoordinator.reset()
         capturedImage = nil
         capturedSegmentation = nil
         capturedImageData = nil
         capturedStickerImageData = nil
-        isReplying = false
-        isUnderstandingObject = false
+        collectionSaving.reset()
+        _ = viewState.transition(.reset)
     }
 
-    func makeCollectionStickerData() async -> Data? {
-        if let capturedStickerImageData {
-            return capturedStickerImageData
+    func saveCurrentObject(in repository: any ScannedItemStoring) async throws {
+        guard let sessionID = sessionCoordinator.activeSessionID,
+              viewState.transition(.startSave)
+        else { throw CollectionSavingError.staleScan }
+
+        do {
+            let result = try await collectionSaving.save(
+                input: CollectionSaveInput(
+                    image: capturedImage,
+                    rawImageData: capturedImageData,
+                    segmentation: capturedSegmentation,
+                    itemDescription: collectionItemDescription,
+                    objectName: collectionItemName
+                ),
+                in: repository,
+                isCurrent: { [weak self] in
+                    self?.sessionCoordinator.isCurrent(sessionID) == true
+                }
+            )
+            capturedStickerImageData = result.stickerData
+            _ = viewState.transition(.saveSucceeded)
+        } catch {
+            _ = viewState.transition(.saveFailed)
+            throw error
         }
-
-        guard let capturedImage else {
-            AIDebugLogger.trace("Collection sticker request", "No captured image available")
-            return nil
-        }
-
-        AIDebugLogger.trace("Collection sticker request", """
-        imageAvailable=true
-        segmentationAvailable=\(capturedSegmentation != nil)
-        """)
-
-        guard let sticker = await stickerService.makeSticker(
-            from: capturedImage,
-            targetBox: capturedSegmentation?.boundingBox,
-            focusPoint: capturedSegmentation?.centroid
-        ),
-              let data = sticker.pngData()
-        else {
-            AIDebugLogger.trace("Collection sticker response", "No sticker returned; saving raw image only")
-            return nil
-        }
-
-        capturedStickerImageData = data
-        AIDebugLogger.trace("Collection sticker response", "bytes=\(data.count)")
-        return data
     }
 
     /// Swaps which personality's face is showing. If an object is already
     /// placed, the current face is torn down and the new one is built and
     /// popped in immediately. If nothing is placed yet, this just changes
     /// which personality the *next* placement will use.
-    func changePersonality(to personality: CharacterEntityFactory.Personality) {
-        guard personality != currentPersonality else { return }
-        currentPersonality = personality
-
-        guard let anchor = placedAnchor else { return }
-
-        // Stop the old face's blink loop right away rather than waiting
-        // for the new face to finish loading -- `addFace` below will
-        // swap the actual entity out (via `attachFace`, which itself
-        // stops animations on whatever it replaces) once it's ready.
-        if let currentFace {
-            CharacterEntityFactory.stopAnimations(for: currentFace)
-        }
-
-        Task { await addPersonalityFace(personality: personality, to: anchor, animated: true) }
-    }
-
-    /// Loads the face for `personality` and attaches it to `anchor`.
-    /// When `animated` is true the face starts scaled to near-zero and
-    /// pops in via `CharacterEntityFactory.popIn`, matching how the face
-    /// is introduced on initial placement.
-    private func addNeutralFace(to anchor: AnchorEntity, animated: Bool) async {
-        await addFace(personality: nil, to: anchor, animated: animated)
-    }
-
-    private func addPersonalityFace(personality: CharacterEntityFactory.Personality, to anchor: AnchorEntity, animated: Bool) async {
-        await addFace(personality: personality, to: anchor, animated: animated)
-    }
-
-    private func addFace(personality: CharacterEntityFactory.Personality?, to anchor: AnchorEntity, animated: Bool) async {
-        faceBuildGeneration += 1
-        let generation = faceBuildGeneration
-
-        do {
-            let face: Entity
-            if let personality {
-                face = try await CharacterEntityFactory.makeFace(personality: personality)
-            } else {
-                face = try await CharacterEntityFactory.makeBaseFace()
-            }
-            face.position = personality == .cautious ? [0, -0.05, 0] : .zero
-            face.scale = animated ? SIMD3<Float>(repeating: 0.01) : SIMD3<Float>(repeating: 1)
-            if animated, let personality {
-                CharacterEntityFactory.prepareAccessoryForWearAnimation(on: face, personality: personality)
-            }
-
-            // Guard against the object having been removed (or a newer
-            // placement/personality change started) while the face was
-            // loading asynchronously.
-            guard anchor === placedAnchor,
-                  generation == faceBuildGeneration,
-                  personality == nil || personality == currentPersonality
-            else { return }
-
-            // Attach onto the single character entity for this anchor.
-            // `attachFace` replaces whatever face was there before (and
-            // stops its animations) without touching any bubble that
-            // happens to be mid fade-in/out alongside it.
-            let character = characterEntity(for: anchor)
-            CharacterEntityFactory.attachFace(face, to: character)
-            currentFace = face
-            currentFaceHasPersonalityAccessory = personality != nil
-
-            CharacterEntityFactory.setExpression(
-                currentExpression,
-                on: face,
-                duration: 0
-            )
-
-            if animated {
-                CharacterEntityFactory.popIn(face, duration: faceAnimationDuration)
-                if let personality {
-                    CharacterEntityFactory.wearAccessory(on: face, personality: personality)
-                }
-            }
-
-            CharacterEntityFactory.startBlinking(on: face)
-        } catch {
-            let faceDescription = personality?.displayName ?? "neutral base face"
-            print("Failed to build face for \(faceDescription): \(error)")
-        }
-    }
-
     func changeExpression(to expression: CharacterEntityFactory.Expression) {
-        let shouldAnimate = expression != currentExpression
         currentExpression = expression
-
-        guard let face = currentFace else { return }
-
-        CharacterEntityFactory.setExpression(
-            expression,
-            on: face,
-            duration: shouldAnimate ? 0.25 : 0
-        )
+        sceneController.setExpression(expression)
     }
 
-    private func addBubble(labeled label: String, to anchor: AnchorEntity, afterDelay delay: TimeInterval) {
-        let bubble = CharacterEntityFactory.makeTextBubble(text: label)
-        let finalPosition = bubbleFinalPosition()
-        bubble.position = finalPosition - SIMD3<Float>(0, bubbleSlideOffset, 0)
-        bubble.components.set(OpacityComponent(opacity: 0))
-        let character = characterEntity(for: anchor)
-        CharacterEntityFactory.attachBubble(bubble, to: character)
-        currentBubble = bubble
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak bubble] in
-            guard let self, let bubble, bubble === self.currentBubble else { return }
-            CharacterEntityFactory.animateIn(bubble, to: finalPosition, duration: self.bubbleAnimationDuration)
-        }
-    }
-
-    private func bubbleFinalPosition() -> SIMD3<Float> {
-        SIMD3<Float>(0, bubbleYOffset, bubbleZOffset)
-    }
-
-    private func replaceBubbleInstantly(labeled label: String, to anchor: AnchorEntity) {
-        currentBubble?.removeFromParent()
-
-        let bubble = CharacterEntityFactory.makeTextBubble(text: label)
-        bubble.position = bubbleFinalPosition()
-        bubble.components.set(OpacityComponent(opacity: 1))
-        let character = characterEntity(for: anchor)
-        CharacterEntityFactory.attachBubble(bubble, to: character)
-        currentBubble = bubble
-    }
-
-    private func startThinkingBubbleAnimation(on anchor: AnchorEntity, afterDelay delay: TimeInterval) {
+    private func startThinkingBubbleAnimation(in sceneID: CharacterSceneID, afterDelay delay: TimeInterval) {
         stopThinkingBubbleAnimation()
-
-        let generation = personaBuildGeneration
-        let phrases = phraseChooser.choose(from: Self.scanThinkingBubbleFlows)
-        thinkingBubbleTask = Task { [weak self, weak anchor] in
-            if delay > 0 {
-                await self?.clock.sleep(for: delay)
-            }
-
-            var index = 0
-            guard let self,
-                  let anchor,
-                  anchor === self.placedAnchor,
-                  generation == self.personaBuildGeneration,
-                  self.isUnderstandingObject
-            else { return }
-
-            while !Task.isCancelled {
-                let shouldContinue = await self.streamBubblePhrase(
-                    phrases[index],
-                    to: anchor,
-                    generation: generation,
-                    frameDelay: 0.34,
-                    holdDelay: 0.8,
-                    isStillWaiting: { self.isUnderstandingObject }
-                )
-                guard shouldContinue else { return }
-                index = (index + 1) % phrases.count
-            }
+        guard let sessionID = sessionCoordinator.activeSessionID else { return }
+        thinkingBubbleTask = sessionCoordinator.launch(for: sessionID) { [weak self] in
+            guard let self else { return }
+            await self.thinkingCoordinator.run(
+                flows: ThinkingFlowCatalog.scan,
+                initialDelay: delay,
+                frameDelay: 0.34,
+                holdDelay: 0.8,
+                isActive: { [weak self] in
+                    guard let self else { return false }
+                    return self.sceneController.isCurrent(sceneID)
+                        && self.sessionCoordinator.isCurrent(sessionID)
+                        && self.isUnderstandingObject
+                },
+                emit: { [weak self] label in
+                    self?.sceneController.showBubble(label, in: sceneID)
+                }
+            )
         }
     }
 
-    private func startReplyBubbleAnimation(on anchor: AnchorEntity) {
+    private func startReplyBubbleAnimation(in sceneID: CharacterSceneID) {
         stopThinkingBubbleAnimation()
-
-        let generation = personaBuildGeneration
-        let phrases = phraseChooser.choose(from: Self.replyThinkingBubbleFlows)
-        thinkingBubbleTask = Task { [weak self, weak anchor] in
-            var index = 0
-            guard let self,
-                  let anchor,
-                  anchor === self.placedAnchor,
-                  generation == self.personaBuildGeneration,
-                  self.isReplying
-            else { return }
-
-            while !Task.isCancelled {
-                let shouldContinue = await self.streamBubblePhrase(
-                    phrases[index],
-                    to: anchor,
-                    generation: generation,
-                    frameDelay: 0.32,
-                    holdDelay: 0.9,
-                    isStillWaiting: { self.isReplying }
-                )
-                guard shouldContinue else { return }
-                index = (index + 1) % phrases.count
-            }
+        guard let sessionID = sessionCoordinator.activeSessionID else { return }
+        thinkingBubbleTask = sessionCoordinator.launch(for: sessionID) { [weak self] in
+            guard let self else { return }
+            await self.thinkingCoordinator.run(
+                flows: ThinkingFlowCatalog.reply,
+                initialDelay: 0,
+                frameDelay: 0.32,
+                holdDelay: 0.9,
+                isActive: { [weak self] in
+                    guard let self else { return false }
+                    return self.sceneController.isCurrent(sceneID)
+                        && self.sessionCoordinator.isCurrent(sessionID)
+                        && self.isReplying
+                },
+                emit: { [weak self] label in
+                    self?.sceneController.showBubble(label, in: sceneID)
+                }
+            )
         }
     }
 
-    private static let scanThinkingBubbleFlows: [[String]] = [
-        [
-            "Uuuu What's this ???",
-            "Taking a closer look...",
-            "Let meee see first...",
-            "Interesting...",
-            "Tiny camera brain loading..."
-        ],
-        [
-            "Ooo wait, what are you?",
-            "Looking at the shape...",
-            "Checking the shiny bits...",
-            "Reading the object vibes...",
-            "Almost got it..."
-        ],
-        [
-            "Hmm, mystery item spotted...",
-            "Taking a closer look...",
-            "Counting the clues...",
-            "Matching the tiny details...",
-            "Object brain waking up..."
-        ],
-        [
-            "Hold still, little mystery...",
-            "Scanning the colors...",
-            "Peeking at the edges...",
-            "Thinking with my camera...",
-            "Tiny idea loading..."
-        ]
-    ]
-
-    private static let replyThinkingBubbleFlows: [[String]] = [
-        [
-            "Wait let me check my tiny brain...",
-            "Eh? Not found? WAIT WAIT...",
-            "Let me look for clues...",
-            "Oh no, still nothing :)",
-            "Checking the whole universe...",
-            "Okay this is embarrassing..."
-        ],
-        [
-            "Tiny brain booting...",
-            "Opening my thought drawers...",
-            "Nope, wrong drawer...",
-            "Asking my object brain...",
-            "Almost got it..."
-        ],
-        [
-            "Thinking cap on...",
-            "Looking for clue crumbs...",
-            "Hmm, not that one...",
-            "Connecting the dots...",
-            "Answer smell detected..."
-        ],
-        [
-            "One sec, brain loading...",
-            "Shuffling tiny facts...",
-            "Checking my memory shelf...",
-            "Wiggling the answer loose...",
-            "Almost almost..."
-        ],
-        [
-            "Let me thinky-think...",
-            "Searching under the idea couch...",
-            "Nope, just dust...",
-            "Calling my smart sparkle...",
-            "Oho, clue found..."
-        ]
-    ]
-
-    private func showReplyFoundBubble() {
-        guard let anchor = placedAnchor else { return }
-        replaceBubbleInstantly(labeled: "AHA! Found It!", to: anchor)
+    private func showReplyFoundBubble(in sceneID: CharacterSceneID) {
+        sceneController.showBubble("AHA! Found It!", in: sceneID)
     }
 
     private func streamBubblePhrase(
         _ phrase: String,
-        to anchor: AnchorEntity,
-        generation: Int,
+        in sceneID: CharacterSceneID,
+        sessionID: ScanSessionCoordinator.SessionID,
         frameDelay: TimeInterval,
         holdDelay: TimeInterval,
         isStillWaiting: @escaping () -> Bool
     ) async -> Bool {
-        for frame in streamedBubbleFrames(for: phrase) {
-            guard !Task.isCancelled,
-                  anchor === placedAnchor,
-                  generation == personaBuildGeneration,
-                  isStillWaiting()
-            else { return false }
-
-            replaceBubbleInstantly(labeled: frame, to: anchor)
-            await clock.sleep(for: frameDelay)
-            guard !Task.isCancelled else { return false }
-        }
-
-        await clock.sleep(for: holdDelay)
-        return !Task.isCancelled
-            && anchor === placedAnchor
-            && generation == personaBuildGeneration
-            && isStillWaiting()
-    }
-
-    private func streamedBubbleFrames(for phrase: String) -> [String] {
-        let trimmed = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return [] }
-
-        let hasEllipsis = trimmed.hasSuffix("...")
-        let base = hasEllipsis ? String(trimmed.dropLast(3)) : trimmed
-        let words = base.split(separator: " ").map(String.init)
-        guard !words.isEmpty else { return [trimmed] }
-
-        var frames: [String] = words.indices.map { index in
-            words.prefix(index + 1).joined(separator: " ")
-        }
-
-        if hasEllipsis, let last = frames.last {
-            frames.append(last + ".")
-            frames.append(last + "..")
-            frames.append(last + "...")
-        }
-
-        return frames
+        await thinkingCoordinator.stream(
+            phrase,
+            frameDelay: frameDelay,
+            holdDelay: holdDelay,
+            isActive: { [weak self] in
+                guard let self else { return false }
+                return self.sceneController.isCurrent(sceneID)
+                    && self.sessionCoordinator.isCurrent(sessionID)
+                    && isStillWaiting()
+            },
+            emit: { [weak self] frame in
+                self?.sceneController.showBubble(frame, in: sceneID)
+            }
+        )
     }
 
     private func stopThinkingBubbleAnimation() {
@@ -629,120 +311,60 @@ class ScanViewModel: ObservableObject {
         thinkingBubbleTask = nil
     }
 
-    func removeBubbleAnimated(completion: (() -> Void)? = nil) {
-        guard let bubble = currentBubble else {
-            completion?()
-            return
-        }
-
-        CharacterEntityFactory.animateOut(
-            bubble,
-            offset: SIMD3<Float>(0, bubbleSlideOffset, 0),
-            duration: bubbleAnimationDuration
-        ) { [weak self, weak bubble] in
-            bubble?.removeFromParent()
-            if let self, self.currentBubble === bubble {
-                self.currentBubble = nil
-            }
-            completion?()
-        }
-    }
-
-    func replaceBubbleLabel() {
-        guard let anchor = placedAnchor else { return }
-
-        textBubbleIndex = (textBubbleIndex + 1) % textBubbles.count
-        let newLabel = textBubbles[textBubbleIndex]
-
-        removeBubbleAnimated { [weak self, weak anchor] in
-            guard let self, let anchor else { return }
-            self.addBubble(labeled: newLabel, to: anchor, afterDelay: 0)
-        }
-    }
-
-    /// The single AR child under the placement anchor that owns the whole
-    /// visible character -- face and bubble are both attached onto this
-    /// same entity (via `CharacterEntityFactory.attachFace`/
-    /// `attachBubble`) rather than existing as separate top-level
-    /// entities under the anchor. It's also the only place that carries a
-    /// `BillboardComponent`, so face and bubble always turn to face the
-    /// camera together, as one rigid unit.
-    private func characterEntity(for anchor: AnchorEntity) -> Entity {
-        if let currentCharacter,
-           currentCharacter.parent === anchor {
-            return currentCharacter
-        }
-
-        if let existing = anchor.findEntity(named: CharacterEntityFactory.containerName) {
-            currentCharacter = existing
-            return existing
-        }
-
-        let character = CharacterEntityFactory.makeCharacterContainer()
-        anchor.addChild(character)
-        currentCharacter = character
-        return character
-    }
-
     // MARK: - AI persona + chat
 
     /// After placement: show an immediate default face + thinking bubble, then let the
     /// VLM/Foundation persona arrive in the background and update the same object.
-    private func setUpPersonaAndFace(on anchor: AnchorEntity) async {
-        personaBuildGeneration += 1
-        let generation = personaBuildGeneration
+    private func setUpPersonaAndFace(in sceneID: CharacterSceneID) async {
         let image = capturedImage
-        let thinkingPersona = makeThinkingPersona()
+        let thinkingPersona = ScanPersonaCoordinator.thinkingPersona
 
-        isUnderstandingObject = true
+        guard viewState.phase == .understanding,
+              let sessionID = sessionCoordinator.activeSessionID
+        else { return }
         persona = thinkingPersona
-        history = []
+        conversationCoordinator.reset()
         currentExpression = thinkingPersona.emotionStyle.faceExpression
-        await addNeutralFace(to: anchor, animated: true)
+        await sceneController.showNeutralFace(in: sceneID, animated: true)
 
-        guard anchor === placedAnchor, generation == personaBuildGeneration else { return }
+        guard sceneController.isCurrent(sceneID),
+              sessionCoordinator.isCurrent(sessionID)
+        else { return }
         startThinkingBubbleAnimation(
-            on: anchor,
+            in: sceneID,
             afterDelay: faceAnimationDuration + bubbleAppearDelayAfterFace
         )
 
-        Task { [weak self, weak anchor] in
+        sessionCoordinator.launch(for: sessionID) { [weak self] in
             guard let self else { return }
-            let resolvedPersona = await self.buildPersona(from: image)
-            guard let anchor,
-                  anchor === self.placedAnchor,
-                  generation == self.personaBuildGeneration
+            let resolvedCharacter = await self.personaCoordinator.resolve(
+                image: image
+            )
+            guard self.sceneController.isCurrent(sceneID),
+                  self.sessionCoordinator.isCurrent(sessionID)
             else { return }
 
-            await self.applyResolvedPersona(resolvedPersona, on: anchor)
+            await self.applyResolvedPersona(
+                resolvedCharacter,
+                in: sceneID,
+                sessionID: sessionID
+            )
         }
     }
 
-    private func makeThinkingPersona() -> ObjectPersona {
-        ObjectPersona(
-            name: "Kida Object",
-            objectLabel: "object",
-            personality: "curious and upbeat while studying the object",
-            personalityKind: .cool,
-            voiceProfile: .cheerful,
-            voiceGender: .woman,
-            voiceFamily: .bright,
-            emotionStyle: .happy,
-            greeting: "Thinking",
-            kidFriendlyFacts: ["I am looking at the whole camera frame before I answer."],
-            visualContext: "Waiting for Qwen3 vision understanding."
-        )
-    }
-
-    private func applyResolvedPersona(_ resolvedPersona: ObjectPersona, on anchor: AnchorEntity) async {
+    private func applyResolvedPersona(
+        _ resolvedCharacter: ResolvedScanCharacter,
+        in sceneID: CharacterSceneID,
+        sessionID: ScanSessionCoordinator.SessionID
+    ) async {
+        let resolvedPersona = resolvedCharacter.persona
         stopThinkingBubbleAnimation()
         persona = resolvedPersona
-        history = []
+        conversationCoordinator.reset()
 
-        let resolvedPersonality = resolvedPersona.personalityKind.faceKind
-        let resolvedExpression = resolvedPersona.emotionStyle.faceExpression
-        let resolvedRiskLevel = resolvedPersona.objectIntelligence?.resolvedRiskLevel
-            ?? PersonalityMapper.resolvedRiskLevel(suggested: nil, label: resolvedPersona.objectLabel)
+        let resolvedPersonality = resolvedCharacter.personality.faceKind
+        let resolvedExpression = resolvedCharacter.emotion.faceExpression
+        let resolvedRiskLevel = resolvedCharacter.riskLevel
 
         AIDebugLogger.trace("VLM visual persona update", """
         personality=\(resolvedPersona.personalityKind.rawValue)
@@ -752,140 +374,93 @@ class ScanViewModel: ObservableObject {
         faceExpression=\(resolvedExpression.displayName)
         """)
 
-        let transformGeneration = personaBuildGeneration
         _ = await streamBubblePhrase(
             "Got It!",
-            to: anchor,
-            generation: transformGeneration,
+            in: sceneID,
+            sessionID: sessionID,
             frameDelay: 0.3,
             holdDelay: 0.45,
             isStillWaiting: { self.isUnderstandingObject }
         )
 
-        guard anchor === placedAnchor,
-              transformGeneration == personaBuildGeneration
+        guard sceneController.isCurrent(sceneID),
+              sessionCoordinator.isCurrent(sessionID)
         else { return }
 
-        replaceBubbleInstantly(labeled: "TRANSFORM!!!", to: anchor)
+        sceneController.showBubble("TRANSFORM!!!", in: sceneID)
         await clock.sleep(for: 0.75)
 
-        guard anchor === placedAnchor,
-              transformGeneration == personaBuildGeneration
+        guard sceneController.isCurrent(sceneID),
+              sessionCoordinator.isCurrent(sessionID)
         else { return }
 
-        if !currentFaceHasPersonalityAccessory || resolvedPersonality != currentPersonality {
+        if !sceneController.hasPersonalityAccessory || resolvedPersonality != currentPersonality {
             currentPersonality = resolvedPersonality
-            await addPersonalityFace(personality: resolvedPersonality, to: anchor, animated: true)
+            await sceneController.showPersonality(resolvedPersonality, in: sceneID, animated: true)
         }
+
+        guard sceneController.isCurrent(sceneID),
+              sessionCoordinator.isCurrent(sessionID)
+        else { return }
 
         let preparedSpeech = await voice.prepareSpeech(
             resolvedPersona.greeting,
             emotion: resolvedPersona.emotionStyle,
             persona: resolvedPersona
         )
+        guard sceneController.isCurrent(sceneID),
+              sessionCoordinator.isCurrent(sessionID)
+        else { return }
+
         changeExpression(to: resolvedExpression)
-        isUnderstandingObject = false
+        _ = viewState.transition(.understandingFinished)
         setBubbleText(resolvedPersona.greeting)
         voice.play(preparedSpeech)
-    }
-
-    /// VLM/Gemini understands the object → persona (personality + emotion). Falls back to a
-    /// label-based persona when no VLM is configured.
-    private func buildPersona(from image: UIImage?) async -> ObjectPersona {
-        var detected = DetectedObject(
-            label: "object", confidence: 0.5,
-            capturedImage: image.map { CapturedImagePayload(image: $0) },
-            boundingBox: nil, segmentation: nil, alternatives: [], visualContext: nil
-        )
-        var facts: RetrievedObjectFacts?
-        AIDebugLogger.trace("VLM request summary", """
-        imageAvailable=\(image != nil)
-        providerAvailable=\(understanding.isAvailable)
-        labelHint=\(detected.label)
-        confidenceHint=\(detected.confidence)
-        """)
-        if image != nil {
-            do {
-                let result = try await understanding.makeObjectUnderstanding(for: detected)
-                detected.objectIntelligence = result.objectIntelligence
-                detected.label = result.objectIntelligence.primaryLabel
-                facts = result.retrievedFacts
-                AIDebugLogger.trace("VLM response source", result.source ?? "unknown")
-                AIDebugLogger.json("VLM object card", result.objectIntelligence)
-                if let retrievedFacts = result.retrievedFacts {
-                    AIDebugLogger.json("VLM retrieved facts", retrievedFacts)
-                } else {
-                    AIDebugLogger.trace("VLM retrieved facts", "none returned by provider")
-                }
-            } catch {
-                AIDebugLogger.trace("VLM failed", String(describing: error))
-            }
-        }
-        if facts == nil {
-            facts = ObjectFactStore().retrieve(for: detected)
-            if let facts {
-                AIDebugLogger.json("Local facts fallback", facts)
-            }
-        }
-        var built = await personaGenerator.makePersona(for: detected)
-        built.objectIntelligence = detected.objectIntelligence
-        built.retrievedFacts = facts
-        AIDebugLogger.json("Final persona for chat", built)
-        return built
     }
 
     /// Child sends a message → Foundation Model reply → bubble text + face expression + voice.
     func sendMessage(_ text: String) {
         let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !message.isEmpty, let persona, !isReplying, !isUnderstandingObject else { return }
-        isReplying = true
-        if let anchor = placedAnchor {
-            startReplyBubbleAnimation(on: anchor)
+        guard !message.isEmpty,
+              let persona,
+              let sessionID = sessionCoordinator.activeSessionID,
+              viewState.canSendMessage
+        else { return }
+        guard viewState.transition(.startReply) else { return }
+        if let sceneID = sceneController.currentSceneID {
+            startReplyBubbleAnimation(in: sceneID)
         }
-        let responseGeneration = personaBuildGeneration
-        let priorHistory = history
-        history.append(ChatMessage(role: .child, text: message, emotion: nil))
-        AIDebugLogger.trace("Chat history before response", """
-        priorMessages=\(priorHistory.count)
-        totalAfterChild=\(history.count)
-        childMessage=\(message)
-        """)
-        Task {
-            let reply = await self.personaGenerator.makeResponse(for: message, persona: persona, history: priorHistory)
-            guard responseGeneration == self.personaBuildGeneration,
-                  let anchor = self.placedAnchor
-            else {
-                self.isReplying = false
+        sessionCoordinator.launch(for: sessionID) {
+            guard let reply = await self.conversationCoordinator.respond(
+                to: message,
+                persona: persona
+            ) else {
+                self.viewState.transition(.finishReply)
                 return
             }
-            self.history.append(ChatMessage(
-                role: .object,
-                text: reply.text,
-                emotion: reply.emotion,
-                grounded: reply.grounded,
-                usedFacts: reply.usedFacts ?? []
-            ))
-            AIDebugLogger.trace("Chat history after response", """
-            totalMessages=\(self.history.count)
-            objectUsedFacts=\((reply.usedFacts ?? []).joined(separator: " | "))
-            """)
+            guard self.sessionCoordinator.isCurrent(sessionID),
+                  let sceneID = self.sceneController.currentSceneID
+            else {
+                self.viewState.transition(.finishReply)
+                return
+            }
             AIDebugLogger.trace("Chat visual update", """
             emotion=\(reply.emotion.rawValue)
             faceExpression=\(reply.emotion.faceExpression.displayName)
             mouthAnimationMode=\(reply.mouthAnimationMode.rawValue)
             """)
             self.stopThinkingBubbleAnimation()
-            self.showReplyFoundBubble()
+            self.showReplyFoundBubble(in: sceneID)
             AIDebugLogger.trace("Reply found bubble", "AHA! Found It!")
 
             async let preparedSpeech = self.voice.prepareSpeech(reply.text, emotion: reply.emotion, persona: persona)
             await self.clock.sleep(for: 1.35)
             let speech = await preparedSpeech
 
-            guard responseGeneration == self.personaBuildGeneration,
-                  anchor === self.placedAnchor
+            guard self.sessionCoordinator.isCurrent(sessionID),
+                  self.sceneController.isCurrent(sceneID)
             else {
-                self.isReplying = false
+                self.viewState.transition(.finishReply)
                 return
             }
 
@@ -893,33 +468,23 @@ class ScanViewModel: ObservableObject {
             self.voice.play(speech)
             let didStreamAnswer = await self.streamBubblePhrase(
                 reply.text,
-                to: anchor,
-                generation: responseGeneration,
+                in: sceneID,
+                sessionID: sessionID,
                 frameDelay: 0.16,
                 holdDelay: 0,
                 isStillWaiting: { self.isReplying }
             )
-            if !didStreamAnswer, responseGeneration == self.personaBuildGeneration {
+            if !didStreamAnswer, self.sessionCoordinator.isCurrent(sessionID) {
                 self.setBubbleText(reply.text)
             }
-            self.isReplying = false
+            self.viewState.transition(.finishReply)
         }
     }
 
     /// Replaces the current bubble with a specific string (vs the hardcoded cycle).
     func setBubbleText(_ text: String) {
-        guard let anchor = placedAnchor else { return }
-        removeBubbleAnimated { [weak self, weak anchor] in
-            guard let self, let anchor else { return }
-            self.addBubble(labeled: text, to: anchor, afterDelay: 0)
-        }
+        guard let sceneID = sceneController.currentSceneID else { return }
+        sceneController.setBubbleText(text, in: sceneID)
     }
 
-    private static func image(from pixelBuffer: CVPixelBuffer) -> UIImage? {
-        let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
-        let context = CIContext()
-        guard let cgImage = context.createCGImage(ciImage, from: ciImage.extent) else { return nil }
-        // Camera buffer in a portrait app is .right-oriented; the AI's JPEG encoder bakes it upright.
-        return UIImage(cgImage: cgImage, scale: 1, orientation: .right)
-    }
 }

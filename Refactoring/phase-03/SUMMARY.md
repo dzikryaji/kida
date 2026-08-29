@@ -1,9 +1,9 @@
 # Phase 3 Summary — Split infrastructure adapters
 
 - Date: 2026-08-29
-- Status: Technical work complete; awaiting the required human-created Phase 3 checkpoint.
+- Status: Complete; human checkpoint `e2f21a9` verified.
 - Completed tasks: P3-T01 through P3-T14, strictly sequential.
-- Human commit: not created by Codex; the phase remains open until the maintainer commits and the checkpoint is verified.
+- Human checkpoint: `e2f21a93f60d224edafd3ab238ee1b9d1f1967f5` (`refactor: split external service adapters`), authored and committed by Dzikry Aji Santoso.
 
 ## Delivered boundaries
 

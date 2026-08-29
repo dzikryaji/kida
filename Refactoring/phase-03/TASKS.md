@@ -2,9 +2,9 @@
 
 ## Phase status
 
-- Status: Active
+- Status: Complete
 - Goal: give each external system one focused, independently testable adapter while preserving runtime composition, contracts, persistence compatibility, provider order, fallbacks, and launcher behavior.
-- Active task: P3-T14 only.
+- Active task: None.
 - Previous-phase gate: Phase 2 complete; human checkpoint `c8c9dce` verified.
 - Execution: tasks below run strictly in listed order; no task, phase, agent, worktree, or repository implementation stream may run in parallel.
 
@@ -133,7 +133,7 @@
 - [x] SwiftData schema, routes, environment variables, CLI, launchers, fixtures, and policy matrices remain compatible.
 - [x] No confirmed-unused Phase 3 addition remains.
 - [x] Full gates, summary, gap review, architecture review, and Phase 4 recommendations complete.
-- [ ] At least one human-created Phase 3 commit verified.
+- [x] At least one human-created Phase 3 commit verified: `e2f21a9`.
 
 ## Commit policy
 

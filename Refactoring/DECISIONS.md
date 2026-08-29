@@ -81,3 +81,20 @@ Record decisions that change direction, scope, contracts, persistence, supported
 - Evidence: the P3-T11 test proves no transport call occurs for an inherently hazardous knife or a high-risk candle with visible-flame evidence; all 56 server tests pass.
 - Consequence: active-hazard cards no longer leave the device for optional web enrichment.
 - Compatibility boundary: ordinary/contextual objects, local fallback, request/response payloads, sanitation, cache, and source-merging behavior remain unchanged.
+## D-0010 — Accept Phase 3 checkpoint and authorize Phase 4
+
+- Date: 2026-08-29
+- Status: Accepted
+- Decision: Treat the user’s instruction to continue as Phase 3 review/sign-off after verifying human commit e2f21a93f60d224edafd3ab238ee1b9d1f1967f5 (refactor: split external service adapters).
+- Evidence: the checkpoint is HEAD on current-main; author and committer are Dzikry Aji Santoso; its scope contains the recorded Phase 3 client/server adapters, tests, summaries, and architecture update; the index and worktree are clean; exactly one worktree exists.
+- Consequence: Phase 3 is Complete. Phase 4 may execute only through its ordered orchestration/MVVM tasks while retaining Phase 3 ports, contracts, known gaps, warning evidence, and physical-device exit requirement.
+- Authorization boundary: this authorizes Phase 4 implementation, not staging or committing by the executor.
+
+## D-0011 — Close Phase 4 technically while retaining human-only gates
+
+- Date: 2026-08-29
+- Status: Recorded
+- Decision: Treat P4-T01 through P4-T14 as technically complete after the full automated gates, architecture reconciliation, unused-code audit, and documented physical-device blocker. Do not mark Phase 4 checkpoint-complete or authorize Phase 5 yet.
+- Evidence: 75 server tests, the complete iOS scheme including UI smoke, and the unsigned generic-iOS build pass. Reference search plus successful compile/tests find no confirmed-unused Phase 4 addition. The registered iPhone is offline, so camera/AR/speech/provider behavior was not physically exercised.
+- Consequence: the next action is human review, the recommended Phase 4 commit, and physical-device smoke when the device is available. Phase 5 remains locked until the checkpoint is verified and the device gate is completed or explicitly deferred by the user with the residual risk documented.
+- Authorization boundary: Codex did not stage or commit and cannot claim the manual smoke result.

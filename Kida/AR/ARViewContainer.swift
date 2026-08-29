@@ -40,7 +40,7 @@ struct ARViewContainer: UIViewRepresentable {
         // in flight, so a second tap can't race the first one.
         let busy = scanViewModel.isScanning
             || scanViewModel.isUnderstandingObject
-            || scanViewModel.placedAnchor != nil
+            || scanViewModel.hasPlacedCharacter
         context.coordinator.tapGesture?.isEnabled = !busy
     }
 
@@ -70,9 +70,9 @@ struct ARViewContainer: UIViewRepresentable {
 
             scanViewModel.placeObject(
                 at: guideCenter,
-                pixelBuffer: frame.capturedImage,
+                pixelBuffer: PixelBufferReference(value: frame.capturedImage),
                 viewSize: arView.bounds.size,
-                in: arView
+                in: ARViewReference(value: arView)
             )
         }
     }

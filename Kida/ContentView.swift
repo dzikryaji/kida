@@ -30,10 +30,10 @@ enum AppTab: String, CaseIterable {
 struct ContentView: View {
     @State private var selection: AppTab = .collection
     @State private var isCollectionDetailPresented = false
-    @StateObject private var scanViewModel = ScanViewModel()
+    @ObservedObject var scanViewModel: ScanViewModel
 
     private var isFullScreenMode: Bool {
-        scanViewModel.isScanning || scanViewModel.placedAnchor != nil
+        scanViewModel.isScanning || scanViewModel.hasPlacedCharacter
     }
 
     var body: some View {
@@ -58,7 +58,7 @@ struct ContentView: View {
             }
         }
         // The actual driver of the animation is `withAnimation` wrapping the
-        // `isScanning` / `placedAnchor` mutations inside ScanViewModel — that's
+        // typed ScanViewState mutations inside ScanViewModel — that's
         // the single source of truth both this view and ScanView read from.
         // This modifier just makes sure the tab-bar visibility toggle (the one
         // piece of UI ContentView itself owns) animates in step with that.
@@ -67,6 +67,6 @@ struct ContentView: View {
 }
 
 #Preview {
-    ContentView()
+    ContentView(scanViewModel: ScanViewModel(dependencies: .preview))
         .modelContainer(for: ScannedItem.self, inMemory: true)
 }

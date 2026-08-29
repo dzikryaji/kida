@@ -24,11 +24,11 @@ struct ScanView: View {
     @FocusState private var isTyping: Bool
 
     var isFullScreenMode: Bool {
-        scanViewModel.isScanning || scanViewModel.placedAnchor != nil
+        scanViewModel.isScanning || scanViewModel.hasPlacedCharacter
     }
 
     private var hasPlacedObject: Bool {
-        scanViewModel.placedAnchor != nil
+        scanViewModel.hasPlacedCharacter
     }
 
     private var shouldShowReadyOverlay: Bool {
@@ -76,21 +76,13 @@ struct ScanView: View {
     private func saveCurrentObjectToCollection() {
         guard !isSavingToCollection else { return }
 
-        let itemName = collectionItemName
-        let itemDescription = scanViewModel.collectionItemDescription
         isSavingToCollection = true
 
         Task { @MainActor in
-            let stickerData = await scanViewModel.makeCollectionStickerData()
             let repository = SwiftDataScannedItemRepository(modelContext: modelContext)
 
             do {
-                try repository.add(
-                    imageData: scanViewModel.capturedImageData,
-                    imageSegmentedData: stickerData,
-                    itemDescription: itemDescription,
-                    objectName: itemName
-                )
+                try await scanViewModel.saveCurrentObject(in: repository)
 
                 withAnimation(
                     .spring(response: 0.35, dampingFraction: 0.85)
@@ -468,7 +460,7 @@ private struct SentMessageBubbleShape: Shape {
 }
 
 #Preview {
-    let viewModel = ScanViewModel()
+    let viewModel = ScanViewModel(dependencies: .preview)
 
     ScanView(scanViewModel: viewModel)
 }

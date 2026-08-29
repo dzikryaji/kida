@@ -7,11 +7,12 @@ This directory records execution of `REFACTORING_TDD_PLAN.md`. The plan remains 
 - Authoritative branch: `current-main`
 - Execution state: [STATE.md](STATE.md)
 - Cross-phase decisions: [DECISIONS.md](DECISIONS.md)
-- Active phase tasks: [phase-03/TASKS.md](phase-03/TASKS.md)
-- Active phase evidence: [phase-03/EVIDENCE.md](phase-03/EVIDENCE.md)
+- Active phase tasks: [phase-04/TASKS.md](phase-04/TASKS.md)
+- Active phase evidence: [phase-04/EVIDENCE.md](phase-04/EVIDENCE.md)
 - Phase 0 read-only inventory: [phase-00/INVENTORY.md](phase-00/INVENTORY.md)
-- Last completed phase summary: [phase-02/SUMMARY.md](phase-02/SUMMARY.md)
-- Active phase summary: [phase-03/SUMMARY.md](phase-03/SUMMARY.md)
+- Last completed phase summary: [phase-03/SUMMARY.md](phase-03/SUMMARY.md)
+- Technically completed phase summary: [phase-04/SUMMARY.md](phase-04/SUMMARY.md)
+- Phase 4 remains the active checkpoint until a human commit is verified; physical-device smoke is also pending because the registered iPhone is offline.
 
 ## Execution rules
 

@@ -10,9 +10,15 @@ import SwiftData
 
 @main
 struct KidaApp: App {
+    private let dependencies: AppDependencies
+
+    init() {
+        dependencies = .live()
+    }
+
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView(scanDependencies: dependencies.scan)
                 .preferredColorScheme(.light)
         }
         .modelContainer(for: ScannedItem.self)

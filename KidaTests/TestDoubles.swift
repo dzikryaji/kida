@@ -87,11 +87,15 @@ final class FakeUnderstandingProvider: VisualUnderstandingProviding, @unchecked 
 final class FakePersonaGenerator: PersonaGenerating {
     var persona = TestValues.persona
     var response = ChatResponse(text: "Fixture reply", emotion: .happy, mouthAnimationMode: .talkingLoop)
+    var responseMessages: [String] = []
+    var responseHistories: [[ChatMessage]] = []
 
     func makePersona(for detectedObject: DetectedObject) async -> ObjectPersona { persona }
 
     func makeResponse(for message: String, persona: ObjectPersona, history: [ChatMessage]) async -> ChatResponse {
-        response
+        responseMessages.append(message)
+        responseHistories.append(history)
+        return response
     }
 }
 
@@ -138,7 +142,11 @@ final class FakeHTTPTransport: HTTPTransport, @unchecked Sendable {
 
 @MainActor
 final class FakeScannedItemStore: ScannedItemStoring {
+    enum Failure: Error { case expected }
     var items: [ScannedItem] = []
+    var addError: Error?
+    var addedImageData: Data?
+    var addedSegmentedData: Data?
 
     func fetchAll(sortByDateDescending: Bool) throws -> [ScannedItem] { items }
     func fetch(matching query: String) throws -> [ScannedItem] { items }
@@ -152,6 +160,9 @@ final class FakeScannedItemStore: ScannedItemStoring {
         objectName: String,
         date: Date
     ) throws -> ScannedItem {
+        if let addError { throw addError }
+        addedImageData = imageData
+        addedSegmentedData = imageSegmentedData
         let item = ScannedItem(itemDescription: itemDescription, objectName: objectName, date: date)
         items.append(item)
         return item

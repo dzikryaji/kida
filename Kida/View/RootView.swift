@@ -15,6 +15,13 @@ enum AppStage {
 
 struct RootView: View {
     @State private var stage: AppStage = .splash
+    @StateObject private var scanViewModel: ScanViewModel
+
+    init(scanDependencies: ScanDependencies) {
+        _scanViewModel = StateObject(
+            wrappedValue: ScanViewModel(dependencies: scanDependencies)
+        )
+    }
     
     var body: some View {
         switch stage {
@@ -29,11 +36,11 @@ struct RootView: View {
                 withAnimation { stage = .main }
             })
         case .main:
-            ContentView()
+            ContentView(scanViewModel: scanViewModel)
         }
     }
 }
 
 #Preview {
-    RootView()
+    RootView(scanDependencies: .preview)
 }

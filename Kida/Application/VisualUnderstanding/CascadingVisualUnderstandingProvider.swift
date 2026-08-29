@@ -27,7 +27,7 @@ struct ObjectUnderstandingResult: Sendable {
 }
 
 struct CascadingVisualUnderstandingProvider: VisualUnderstandingProviding {
-    private let providers: [any VisualUnderstandingProviding]
+    let providers: [any VisualUnderstandingProviding]
 
     init(providers: [any VisualUnderstandingProviding]) {
         self.providers = providers

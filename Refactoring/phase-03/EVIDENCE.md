@@ -251,3 +251,10 @@
 - Score result: product architecture 8.0, folder organization 8.0, MVVM 6.0, SOLID 8.0, readability 7.5, and prototype practicality 8.5. Phase 4 must raise MVVM/readability; no claim is made that the whole initiative is already complete.
 - Known gaps: GAP-1-01 grammar and GAP-1-02 onboarding remain lower-priority; GAP-0-03/GAP-1-03 warnings and GAP-1-05 CI remain open; GAP-2-01 parity remains closed.
 - Human checkpoint required: recommended message is “refactor: split external service adapters”. Until that user-created commit is verified, Phase 3 is Awaiting human checkpoint and Phase 4 must not start.
+## Phase 3 human checkpoint
+
+- Status: Verified.
+- Commit: e2f21a93f60d224edafd3ab238ee1b9d1f1967f5, subject “refactor: split external service adapters”.
+- Provenance: author and committer are Dzikry Aji Santoso.
+- Repository gate: current-main, clean worktree and index, exactly one registered worktree, and the checkpoint is HEAD.
+- Result: the last Phase 3 exit checkbox is satisfied; Phase 3 is Complete and D-0010 authorizes strictly sequential Phase 4 preparation.
