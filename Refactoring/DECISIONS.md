@@ -98,3 +98,23 @@ Record decisions that change direction, scope, contracts, persistence, supported
 - Evidence: 75 server tests, the complete iOS scheme including UI smoke, and the unsigned generic-iOS build pass. Reference search plus successful compile/tests find no confirmed-unused Phase 4 addition. The registered iPhone is offline, so camera/AR/speech/provider behavior was not physically exercised.
 - Consequence: the next action is human review, the recommended Phase 4 commit, and physical-device smoke when the device is available. Phase 5 remains locked until the checkpoint is verified and the device gate is completed or explicitly deferred by the user with the residual risk documented.
 - Authorization boundary: Codex did not stage or commit and cannot claim the manual smoke result.
+
+
+## D-0012 — Verify the Phase 4 checkpoint and retain the physical gate
+
+- Date: 2026-08-29
+- Status: Recorded
+- Decision: Verify human checkpoint `56ca018f2917aff3536292ef73da911b453a94c3`, but do not authorize Phase 5 from the user’s continuation request until the remaining physical observations are confirmed or explicitly deferred.
+- Evidence: the checkpoint is HEAD on `current-main`, authored and committed by Dzikry Aji Santoso with subject `refactor: extract scan workflow coordinators`; index and worktree were clean and exactly one worktree existed before this follow-up documentation. The signed current source built, installed, and launched on Aji’s iPhone 26.6.1 under test bundle `com.dzikryaji.kida2`; the user confirmed the blank/low-detail scan returned `object`.
+- Consequence: the human commit gate is satisfied. Ordinary scan, character transitions, chat/voice, suspended-work removal, persistence/delete, and provider-unavailable outcomes remain a Phase 4 blocker unless the user reports success or accepts their residual risk.
+- Authorization boundary: no Phase 5 implementation, staging, or commit is authorized by this record.
+
+
+## D-0013 — Accept the Phase 4 physical gate and authorize Phase 5
+
+- Date: 2026-08-29
+- Status: Accepted
+- Decision: Accept the user’s explicit report that all remaining physical checks passed and mark Phase 4 Complete. Authorize Phase 5 to begin only at P5-T01.
+- Evidence: current-source signed build, install and launch succeeded on Aji’s iPhone 26.6.1; the user confirmed ordinary scan/placement, character transitions, chat/voice, suspended-work removal, persistence/delete, unavailable-provider behavior, and the blank/low-detail `object` fallback. Human checkpoint `56ca018` is verified.
+- Consequence: Phase 5 may execute its expanded AR/presentation tasks strictly in order. Lower-priority known gaps remain deferred.
+- Authorization boundary: this authorizes Phase 5 implementation under TDD, not staging or committing by the executor.

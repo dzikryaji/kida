@@ -17,12 +17,26 @@ struct AppCompositionTests {
         #expect(scan.voice is ObjectVoice)
         #expect(scan.clock is SystemScanClock)
         #expect(scan.phraseChooser is RandomScanPhraseChooser)
+        #expect(scan.faceFactory is CharacterFaceFactory)
+        #expect(scan.bubbleFactory is CharacterBubbleFactory)
         #expect(scan.shouldPrepareDependencies)
 
         let cascade = try #require(scan.understanding as? CascadingVisualUnderstandingProvider)
         #expect(cascade.providers.count == 2)
         #expect(cascade.providers[0] is MacVLMClient)
         #expect(cascade.providers[1] is GeminiClient)
+    }
+
+    @MainActor
+    @Test("Placed UI smoke composition exposes deterministic scan controls")
+    func placedUISmokeDefaults() {
+        let scan = AppDependencies.live(
+            processArguments: ["-kida-ui-smoke-test", "-kida-ui-smoke-placed"]
+        ).scan
+
+        #expect(scan.sceneController is UISmokeCharacterSceneController)
+        #expect(scan.sceneController.hasPlacedCharacter)
+        #expect(scan.initialViewState.hasPlacedObject)
     }
 
     @MainActor

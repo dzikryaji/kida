@@ -1,9 +1,10 @@
 # Phase 4 Summary — Refactor scan and conversation orchestration
 
 - Date: 2026-08-29
-- Status: Technical Complete; human checkpoint and physical-device smoke pending.
+- Status: Complete; human checkpoint and physical-device checklist verified.
 - Completed tasks: P4-T01 through P4-T14, strictly sequential.
 - Starting checkpoint: `e2f21a93f60d224edafd3ab238ee1b9d1f1967f5` (`refactor: split external service adapters`).
+- Phase 4 checkpoint: `56ca018f2917aff3536292ef73da911b453a94c3` (`refactor: extract scan workflow coordinators`), human-authored and verified.
 
 ## Delivered architecture
 
@@ -25,7 +26,7 @@
 - The unsigned generic-iOS Debug build passes with isolated derived data.
 - Boundary and reference searches, full compilation/tests, artifact inspection, `git diff --check`, empty index verification, and one-worktree verification pass.
 - Only the carried `UIRequiresFullScreen` warning and non-failing LLDB debugger-store diagnostic appeared in final incremental gates.
-- Physical-device camera/AR, speech/audio, local-network providers, external APIs, sticker generation, and collection/delete validation remain pending because the registered iPhone was offline.
+- The current source was signed with a separate development bundle, installed, and launched on Aji’s iPhone with iOS 26.6.1. The user confirmed the full physical checklist passed, including blank/low-detail `object` fallback, ordinary scan, character transitions, text/voice chat, cancellation, save/collection/delete, and unavailable-provider behavior.
 
 ## Plan versus reality
 
@@ -79,7 +80,7 @@ All requested dimensions now reach at least 8/10 on the documented rubric. These
 
 ## Sequential Phase 5 recommendation
 
-Do not start Phase 5 until the human Phase 4 checkpoint is verified and the physical-device gate is completed or explicitly deferred with residual risk recorded.
+Phase 5 is authorized: the human Phase 4 checkpoint and physical-device gate are verified.
 
 1. Re-read this summary, P4-T13 manual checklist, Phase 3 findings, the master plan, and the interim architecture guide.
 2. Verify branch/HEAD, empty index, one worktree, the human Phase 4 commit, and that no phase/task is active in parallel.

@@ -19,6 +19,8 @@ struct ScanDependencies {
     let segmenter: any ObjectSegmenting
     let frameProcessor: any ScanFrameProcessing
     let sceneController: any CharacterSceneControlling
+    let faceFactory: any CharacterFaceBuilding
+    let bubbleFactory: any CharacterBubbleBuilding
     let personaGenerator: any PersonaGenerating
     let understanding: any VisualUnderstandingProviding
     let stickerService: any StickerProviding
@@ -27,6 +29,7 @@ struct ScanDependencies {
     let phraseChooser: any ScanPhraseChoosing
     let prepareCharacter: @MainActor @Sendable () async -> Void
     let shouldPrepareDependencies: Bool
+    let initialViewState: ScanViewState
 
     init(
         placementService: ARPlacementServicing,
@@ -40,7 +43,10 @@ struct ScanDependencies {
         prepareCharacter: @escaping @MainActor @Sendable () async -> Void,
         shouldPrepareDependencies: Bool,
         frameProcessor: (any ScanFrameProcessing)? = nil,
-        sceneController: (any CharacterSceneControlling)? = nil
+        sceneController: (any CharacterSceneControlling)? = nil,
+        faceFactory: (any CharacterFaceBuilding)? = nil,
+        bubbleFactory: (any CharacterBubbleBuilding)? = nil,
+        initialViewState: ScanViewState? = nil
     ) {
         self.placementService = placementService
         self.segmenter = segmenter
@@ -48,8 +54,16 @@ struct ScanDependencies {
             segmenter: segmenter,
             capturer: CoreImageScanFrameCapturer()
         )
+        let resolvedFaceFactory = faceFactory ?? CharacterFaceFactory()
+        let resolvedBubbleFactory = bubbleFactory ?? CharacterBubbleFactory()
+        self.faceFactory = resolvedFaceFactory
+        self.bubbleFactory = resolvedBubbleFactory
         self.sceneController = sceneController
-            ?? CharacterSceneController(placementService: placementService)
+            ?? CharacterSceneController(
+                placementService: placementService,
+                faceFactory: resolvedFaceFactory,
+                bubbleFactory: resolvedBubbleFactory
+            )
         self.personaGenerator = personaGenerator
         self.understanding = understanding
         self.stickerService = stickerService
@@ -58,10 +72,20 @@ struct ScanDependencies {
         self.phraseChooser = phraseChooser
         self.prepareCharacter = prepareCharacter
         self.shouldPrepareDependencies = shouldPrepareDependencies
+        self.initialViewState = initialViewState ?? ScanViewState()
     }
 
     static func live(processArguments: [String]) -> ScanDependencies {
-        ScanDependencies(
+        let faceFactory = CharacterFaceFactory()
+        let bubbleFactory = CharacterBubbleFactory()
+#if DEBUG
+        let sceneController: (any CharacterSceneControlling)? = processArguments.contains(
+            "-kida-ui-smoke-placed"
+        ) ? UISmokeCharacterSceneController() : nil
+#else
+        let sceneController: (any CharacterSceneControlling)? = nil
+#endif
+        return ScanDependencies(
             placementService: ARPlacementService(),
             segmenter: SAM2ObjectSegmenter(),
             personaGenerator: FoundationPersonaGenerator(),
@@ -72,8 +96,14 @@ struct ScanDependencies {
             voice: ObjectVoice(),
             clock: SystemScanClock(),
             phraseChooser: RandomScanPhraseChooser(),
-            prepareCharacter: { await CharacterEntityFactory.preloadBaseFace() },
-            shouldPrepareDependencies: !processArguments.contains("-kida-ui-smoke-test")
+            prepareCharacter: { await faceFactory.preloadBaseFace() },
+            shouldPrepareDependencies: !processArguments.contains("-kida-ui-smoke-test"),
+            sceneController: sceneController,
+            faceFactory: faceFactory,
+            bubbleFactory: bubbleFactory,
+            initialViewState: processArguments.contains("-kida-ui-smoke-placed")
+                ? ScanViewState(phase: .placed)
+                : ScanViewState()
         )
     }
 

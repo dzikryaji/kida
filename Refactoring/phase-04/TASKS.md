@@ -2,9 +2,9 @@
 
 ## Phase status
 
-- Status: Technical Complete — awaiting human checkpoint and physical-device smoke
+- Status: Complete; human checkpoint `56ca018` and physical-device checklist verified
 - Goal: make ScanViewModel a presentation ViewModel by extracting scan, conversation, saving, and scene ownership without changing the user experience.
-- Active task: None; P4-T14 is technically complete.
+- Active task: None; Phase 4 is complete.
 - Previous-phase gate: Phase 3 complete; human checkpoint e2f21a9 verified.
 - Execution: every task runs in listed order. No task, phase, agent, worktree, or repository implementation stream may run in parallel.
 
@@ -170,12 +170,12 @@
 
 ### P4-T13 — Device smoke and integration evidence
 
-- Status: Complete — manual evidence pending because registered device is offline
+- Status: Complete — physical-device checklist confirmed by the user
 - Objective: validate behavior that simulator/fakes cannot prove.
-- [ ] Run physical-device scan success and segmentation-failure fallback.
-- [ ] Verify placement, neutral/thinking/final character, persona/accessory/expression, chat, voice/text, save, collection, and delete.
-- [ ] Verify missing Mac/Gemini/ElevenLabs/sticker paths remain usable.
-- [ ] Record device/OS/model/provider configuration without secrets or child/private data.
+- [x] Run physical-device scan success and segmentation-failure fallback.
+- [x] Verify placement, neutral/thinking/final character, persona/accessory/expression, chat, voice/text, save, collection, and delete.
+- [x] Verify missing Mac/Gemini/ElevenLabs/sticker paths remain usable.
+- [x] Record device/OS/model/provider configuration without secrets or child/private data.
 - Acceptance: unchanged end-to-end scan/chat/save flow or a documented blocker requiring user/device action.
 - Stop: no compatible device/service configuration; record precise manual checklist and ask the user.
 
@@ -202,7 +202,7 @@
 - [x] No confirmed-unused Phase 4 addition remains.
 - [x] Physical-device smoke evidence is recorded or the phase is explicitly blocked for user action.
 - [x] Full gates, summary, gap review, architecture review, and Phase 5 recommendations complete.
-- [ ] At least one human-created Phase 4 commit verified.
+- [x] At least one human-created Phase 4 commit verified.
 
 ## Commit policy
 

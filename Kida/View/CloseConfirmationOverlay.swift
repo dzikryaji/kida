@@ -35,6 +35,7 @@ struct CloseConfirmationOverlay: View {
                             .background(Color.white)
                             .clipShape(Capsule())
                     }
+                    .accessibilityIdentifier("scan.closeConfirmation.confirm")
 
                     Button(action: onNotNow) {
                         Text("Cancel")
@@ -45,6 +46,7 @@ struct CloseConfirmationOverlay: View {
                             .background(Color.white.opacity(0.2))
                             .clipShape(Capsule())
                     }
+                    .accessibilityIdentifier("scan.closeConfirmation.cancel")
                 }
                 .padding(.bottom, 24)
             }

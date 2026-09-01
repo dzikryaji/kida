@@ -157,11 +157,11 @@ extension ObjectIntelligenceCard {
     }
 }
 
-// MARK: - Bridge to the AR layer (friend's FaceEntityFactory)
+// MARK: - Bridge to the AR layer (friend's CharacterFaceFactory)
 
 extension PersonalityKind {
     /// Maps to the AR face personality. 1:1 with the five AR personalities.
-    var faceKind: FaceEntityFactory.Personality {
+    var faceKind: CharacterFaceFactory.Personality {
         switch self {
         case .boss: return .boss
         case .cool: return .cool
@@ -174,7 +174,7 @@ extension PersonalityKind {
 
 extension Emotion {
     /// Collapses the 9 emotions to the AR face's 3 expressions.
-    var faceExpression: FaceEntityFactory.Expression {
+    var faceExpression: CharacterFaceFactory.Expression {
         switch PersonalityPolicy.faceEmotion(for: self) {
         case .angry: return .angry
         case .sad: return .sad

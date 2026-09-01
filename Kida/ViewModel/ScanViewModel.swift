@@ -6,10 +6,10 @@ import Foundation
 class ScanViewModel: ObservableObject {
 
     var hasPlacedCharacter: Bool { viewState.hasPlacedObject }
-    @Published private(set) var viewState = ScanViewState()
+    @Published private(set) var viewState: ScanViewState
     var isScanning: Bool { viewState.isScanning }
-    @Published private(set) var currentPersonality: CharacterEntityFactory.Personality = .caregiver
-    @Published private(set) var currentExpression: CharacterEntityFactory.Expression = .sad
+    @Published private(set) var currentPersonality: CharacterFaceFactory.Personality = .caregiver
+    @Published private(set) var currentExpression: CharacterFaceFactory.Expression = .sad
     @Published private(set) var capturedImageData: Data?
     @Published private(set) var capturedStickerImageData: Data?
 
@@ -81,6 +81,7 @@ class ScanViewModel: ObservableObject {
     }
 
     init(dependencies: ScanDependencies) {
+        self.viewState = dependencies.initialViewState
         self.sceneController = dependencies.sceneController
         self.frameProcessor = dependencies.frameProcessor
         self.conversationCoordinator = ConversationCoordinator(
@@ -227,7 +228,7 @@ class ScanViewModel: ObservableObject {
     /// placed, the current face is torn down and the new one is built and
     /// popped in immediately. If nothing is placed yet, this just changes
     /// which personality the *next* placement will use.
-    func changeExpression(to expression: CharacterEntityFactory.Expression) {
+    func changeExpression(to expression: CharacterFaceFactory.Expression) {
         currentExpression = expression
         sceneController.setExpression(expression)
     }

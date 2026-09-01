@@ -1,121 +1,34 @@
-//
-//  CharacterEntityFactory.swift
-//  Kida
-//
-//  Created by Dzikry Aji Santoso on 09/07/26.
-//
-
-
-//
-//  CharacterEntityFactory.swift
-//  Kida
-//
-//  The single factory for the whole on-object "character": face (eyes,
-//  eyebrows, mouth, personality accessory) AND speech bubble. Formerly
-//  two separate factories (FaceEntityFactory, BubbleEntityFactory) whose
-//  outputs were two independent entities that just happened to be parked
-//  under the same anchor -- each with its own `BillboardComponent`, each
-//  effectively a standalone billboarded object rendered in the same
-//  place. That's why they could visibly drift apart: two entities each
-//  independently solving "rotate to face the camera" every frame have no
-//  guarantee of picking exactly the same rotation on the same frame.
-//
-//  Now there's exactly one entity per placed object -- the *character
-//  container*, built by `makeCharacterContainer()` -- and it alone owns
-//  the `BillboardComponent`. The face and the speech bubble are its two
-//  named children (`faceChildName` / `bubbleChildName`), rotated as one
-//  rigid unit because there's only one billboard computation happening,
-//  at the root. `attachFace`/`attachBubble` are the only way parts get
-//  added, and they always parent onto that same container, so "face and
-//  bubble live in two different entities under the same anchor" is no
-//  longer representable -- there's one entity, with two parts.
-//
-//  Face and bubble still have independent *lifecycles* on purpose: the
-//  face persists across a whole placement while the bubble's text is
-//  swapped in and out constantly (thinking dots, greeting, chat replies).
-//  `attachFace` replaces only the "face" child; whatever bubble is mid
-//  fade-in/out at that moment is left completely alone. That's why the
-//  bubble is a sibling of the face inside the container rather than a
-//  child *of* the face -- parenting it under the face would mean every
-//  personality swap yanks whatever bubble happens to be showing.
-//
-//  `FaceEntityFactory` and `BubbleEntityFactory` are kept below as
-//  typealiases to this type, purely so any other call site in the app
-//  that still spells out the old names keeps compiling unchanged.
-//
-
-import CoreGraphics
+import Foundation
 import RealityKit
-import UIKit
 
-enum CharacterEntityFactory {
+@MainActor
+protocol CharacterFaceBuilding: AnyObject {
+    func makeBaseFace() async throws -> Entity
+    func preloadBaseFace() async
+    func makeFace(personality: CharacterFaceFactory.Personality) async throws -> Entity
+    func setExpression(
+        _ expression: CharacterFaceFactory.Expression,
+        on face: Entity,
+        duration: TimeInterval,
+        timingFunction: AnimationTimingFunction
+    )
+    func popIn(_ face: Entity, duration: TimeInterval, timingFunction: AnimationTimingFunction)
+    func prepareAccessoryForWearAnimation(
+        on face: Entity,
+        personality: CharacterFaceFactory.Personality
+    )
+    func wearAccessory(
+        on face: Entity,
+        personality: CharacterFaceFactory.Personality,
+        duration: TimeInterval,
+        delay: TimeInterval
+    )
+    func stopAnimations(for face: Entity)
+    func startBlinking(on face: Entity)
+}
 
-    // MARK: - Character container (the one entity)
-
-    /// Root container name, useful for `AnchorEntity.findEntity(named:)`
-    /// lookups after e.g. a scene reload.
-    static let containerName = "kida.character"
-
-    /// Name given to the face part when it's attached via `attachFace`.
-    static let faceChildName = "face"
-
-    /// Name given to the speech-bubble part when attached via
-    /// `attachBubble`.
-    static let bubbleChildName = "bubble"
-
-    /// Builds the single entity that a placed object's whole visible
-    /// character lives inside -- face and bubble both end up as its
-    /// children via `attachFace`/`attachBubble`. Owns the only
-    /// `BillboardComponent` in the character: face and bubble parts
-    /// themselves are plain (non-billboarded) children, so they turn to
-    /// face the camera together, as one rigid unit, rather than each
-    /// resolving its own camera-facing rotation independently.
-    static func makeCharacterContainer() -> Entity {
-        let container = Entity()
-        container.name = containerName
-        container.components.set(BillboardComponent())
-        return container
-    }
-
-    /// Attaches `face` to `container` as *the* face child, replacing
-    /// (and cleanly stopping the animations of) whatever face was
-    /// attached before. Safe to call repeatedly, e.g. once per
-    /// personality swap -- each call simply retargets which entity is
-    /// "the" face.
-    ///
-    /// Deliberately does not touch any bubble child: swapping the face
-    /// must never interrupt a bubble that's mid fade-in/out.
-    static func attachFace(_ face: Entity, to container: Entity) {
-        if let existing = container.findEntity(named: faceChildName), existing !== face {
-            stopAnimations(for: existing)
-            existing.removeFromParent()
-        }
-        face.name = faceChildName
-        container.addChild(face)
-    }
-
-    /// Attaches `bubble` to `container` as *the* bubble child. Does not
-    /// remove any bubble already present -- callers that need "replace
-    /// instantly" semantics remove the old bubble themselves first (see
-    /// `ScanViewModel.replaceBubbleInstantly`), since whether the old one
-    /// should be torn down immediately or animated out first is a
-    /// caller-level policy decision, not something this factory should
-    /// assume.
-    static func attachBubble(_ bubble: Entity, to container: Entity) {
-        bubble.name = bubbleChildName
-        container.addChild(bubble)
-    }
-
-    /// Convenience accessor for the currently-attached face, if any.
-    static func currentFace(in container: Entity) -> Entity? {
-        container.findEntity(named: faceChildName)
-    }
-
-    /// Convenience accessor for the currently-attached bubble, if any.
-    static func currentBubble(in container: Entity) -> Entity? {
-        container.findEntity(named: bubbleChildName)
-    }
-
+@MainActor
+final class CharacterFaceFactory: CharacterFaceBuilding {
     // ============================================================
     // MARK: - Face
     // ============================================================
@@ -218,9 +131,9 @@ enum CharacterEntityFactory {
             case .boss, .cool:
                 return [0, 0, 0.1]
             case .fancy, .caregiver:
-                return [0, -CharacterEntityFactory.mouthVerticalOffset - 0.1, 0]
+                return [0, -CharacterFaceFactory.mouthVerticalOffset - 0.1, 0]
             case .cautious:
-                return [0, CharacterEntityFactory.eyebrowVerticalOffset + 0.08, -0.1]
+                return [0, CharacterFaceFactory.eyebrowVerticalOffset + 0.08, -0.1]
             }
         }
 
@@ -288,8 +201,8 @@ enum CharacterEntityFactory {
         }
     }
 
-    private static var faces: [Personality: Entity] = [:]
-    private static let accessoryEntityName = "personalityAccessory"
+    private var faces: [Personality: Entity] = [:]
+    private let accessoryEntityName = "personalityAccessory"
 
     /// The in-flight/completed base-face build, shared by
     /// `preloadBaseFace()` and `makeFace(personality:)`. Caching the
@@ -297,13 +210,13 @@ enum CharacterEntityFactory {
     /// result) is what makes concurrent callers safe: whoever calls in
     /// while a build is already running just awaits the same task
     /// instead of racing it or reading a not-yet-populated result.
-    private static var baseFaceTask: Task<Entity, Error>?
+    private var baseFaceTask: Task<Entity, Error>?
 
     /// Per-face running animation loops, keyed by the face entity's
     /// identity so multiple faces can each independently blink or talk
     /// without stepping on each other, and so switching a given face's
     /// state cancels only that face's previous loop.
-    private static var blinkTasks: [ObjectIdentifier: Task<Void, Never>] = [:]
+    private var blinkTasks: [ObjectIdentifier: Task<Void, Never>] = [:]
 
     // MARK: Face layout constants
 
@@ -353,7 +266,7 @@ enum CharacterEntityFactory {
     /// container that owns the one, shared billboard for the whole
     /// character.
     @discardableResult
-    static func makeBaseFace() async throws -> Entity {
+    func makeBaseFace() async throws -> Entity {
         if let baseFaceTask {
             return try await baseFaceTask.value
         }
@@ -369,16 +282,16 @@ enum CharacterEntityFactory {
             // of time from the view model's init, so the extra latency
             // from not parallelizing these three loads is invisible in
             // practice.
-            let eyes = try await loadAsset(named: "eyes", scale: assetScale)
+            let eyes = try await loadAsset(named: "eyes", scale: Self.assetScale)
             let eyebrows = try await makeEyebrowPair()
-            let mouth = try await loadAsset(named: "mouth", scale: assetScale)
+            let mouth = try await loadAsset(named: "mouth", scale: Self.assetScale)
 
             eyes.name = "eyes"
             mouth.name = "mouth"
 
             eyes.position = .zero
-            eyebrows.position = [0, eyebrowVerticalOffset, 0]
-            mouth.position = [0, -mouthVerticalOffset, 0]
+            eyebrows.position = [0, Self.eyebrowVerticalOffset, 0]
+            mouth.position = [0, -Self.mouthVerticalOffset, 0]
 
             baseFace.addChild(eyes)
             baseFace.addChild(eyebrows)
@@ -409,7 +322,7 @@ enum CharacterEntityFactory {
     /// Swallows its own errors (logging instead) since a failed preload
     /// isn't fatal: `makeFace` will simply retry the same load itself
     /// the first time it's actually needed.
-    static func preloadBaseFace() async {
+    func preloadBaseFace() async {
         do {
             _ = try await makeBaseFace()
         } catch {
@@ -425,7 +338,7 @@ enum CharacterEntityFactory {
     /// (via `attachFace`) to a character container. Always comes back in
     /// the "sad" (baked/neutral) expression -- call `setExpression`
     /// afterward if you want a different one.
-    static func makeFace(personality: Personality) async throws -> Entity {
+    func makeFace(personality: Personality) async throws -> Entity {
         // Build the base face (eyes + eyebrows + mouth) once. If
         // `preloadBaseFace()` already ran and finished (e.g. kicked off
         // when the view model started), `makeBaseFace` sees the cached,
@@ -454,13 +367,6 @@ enum CharacterEntityFactory {
         return faces[personality]!.clone(recursive: true)
     }
 
-    /// Builds a mirrored pair from the single "eye" asset instead of the
-    /// pre-built "eyes" pair used by `makeFace`. Useful if a caller wants
-    /// independent control over each eye -- e.g. a wink, or blink states
-    /// applied to just one side -- rather than the matched pair.
-    static func makeEyePair() async throws -> Entity {
-        try await makeMirroredPair(assetName: "eye", separation: eyeSeparation, scale: assetScale)
-    }
 
     // MARK: Expression
 
@@ -477,7 +383,7 @@ enum CharacterEntityFactory {
     /// Safe to call on a face that hasn't finished its `popIn` yet, and
     /// safe to call repeatedly/rapidly -- each call simply re-targets the
     /// same three parts' animations.
-    static func setExpression(
+    func setExpression(
         _ expression: Expression,
         on face: Entity,
         duration: TimeInterval,
@@ -487,12 +393,12 @@ enum CharacterEntityFactory {
 
         if let mouth = face.findEntity(named: "mouth") {
             var target = mouth.transform
-            target.translation = [0, -mouthVerticalOffset + pose.mouthVerticalNudge, 0]
+            target.translation = [0, -Self.mouthVerticalOffset + pose.mouthVerticalNudge, 0]
             target.rotation = simd_quatf(angle: pose.mouthRotation, axis: [0, 0, 1])
             target.scale = [
-                assetScale * pose.mouthScaleX,
-                assetScale * pose.mouthScaleY,
-                assetScale
+                Self.assetScale * pose.mouthScaleX,
+                Self.assetScale * pose.mouthScaleY,
+                Self.assetScale
             ]
 
             mouth.move(
@@ -505,9 +411,9 @@ enum CharacterEntityFactory {
 
         if let leftBrow = face.findEntity(named: "eyebrowLeft") {
             var target = leftBrow.transform
-            target.translation = [-pose.eyeSeparation / 2, eyebrowVerticalOffset + pose.eyebrowVerticalNudge, 0]
+            target.translation = [-pose.eyeSeparation / 2, Self.eyebrowVerticalOffset + pose.eyebrowVerticalNudge, 0]
             target.rotation = simd_quatf(angle: pose.eyebrowRotation, axis: [0, 0, 1])
-            target.scale = SIMD3<Float>(repeating: assetScale)
+            target.scale = SIMD3<Float>(repeating: Self.assetScale)
 
             leftBrow.move(
                 to: target,
@@ -519,9 +425,9 @@ enum CharacterEntityFactory {
 
         if let rightBrow = face.findEntity(named: "eyebrowRight") {
             var target = rightBrow.transform
-            target.translation = [pose.eyeSeparation / 2, eyebrowVerticalOffset + pose.eyebrowVerticalNudge, 0]
+            target.translation = [pose.eyeSeparation / 2, Self.eyebrowVerticalOffset + pose.eyebrowVerticalNudge, 0]
             target.rotation = simd_quatf(angle: -pose.eyebrowRotation, axis: [0, 0, 1])
-            target.scale = [-assetScale, assetScale, assetScale]
+            target.scale = [-Self.assetScale, Self.assetScale, Self.assetScale]
 
             rightBrow.move(
                 to: target,
@@ -538,7 +444,7 @@ enum CharacterEntityFactory {
     /// full size, mirroring `EyeEntityFactory.popIn`. Callers are expected
     /// to have already set the entity's initial scale (e.g. near-zero)
     /// before calling this.
-    static func popIn(_ face: Entity, duration: TimeInterval, timingFunction: AnimationTimingFunction = .easeOut) {
+    func popIn(_ face: Entity, duration: TimeInterval, timingFunction: AnimationTimingFunction = .easeOut) {
         var target = face.transform
         target.scale = SIMD3<Float>(repeating: 1)
         face.move(to: target, relativeTo: face.parent, duration: duration, timingFunction: timingFunction)
@@ -546,7 +452,7 @@ enum CharacterEntityFactory {
 
     /// Makes the signature personality accessory feel like it gets "put on"
     /// after the base face appears instead of being visible immediately.
-    static func prepareAccessoryForWearAnimation(on face: Entity, personality: Personality) {
+    func prepareAccessoryForWearAnimation(on face: Entity, personality: Personality) {
         guard let accessory = face.findEntity(named: accessoryEntityName) else { return }
 
         var start = accessory.transform
@@ -556,7 +462,7 @@ enum CharacterEntityFactory {
         accessory.components.set(OpacityComponent(opacity: 0))
     }
 
-    static func wearAccessory(
+    func wearAccessory(
         on face: Entity,
         personality: Personality,
         duration: TimeInterval = 0.42,
@@ -593,7 +499,7 @@ enum CharacterEntityFactory {
         }
     }
 
-    private static func accessoryStartOffset(for personality: Personality) -> SIMD3<Float> {
+    private func accessoryStartOffset(for personality: Personality) -> SIMD3<Float> {
         let final = personality.accessoryOffset
         switch personality {
         case .boss, .cool:
@@ -610,7 +516,7 @@ enum CharacterEntityFactory {
     /// `attachFace` already calls this before detaching an old face;
     /// call it directly if you just want everything to go still (e.g.
     /// the whole character is about to be removed from the scene).
-    static func stopAnimations(for face: Entity) {
+    func stopAnimations(for face: Entity) {
         let id = ObjectIdentifier(face)
 
         blinkTasks[id]?.cancel()
@@ -620,7 +526,7 @@ enum CharacterEntityFactory {
     /// Loops forever: wait a random few-second beat, blink once, repeat.
     /// The random gap (rather than a fixed interval) is what keeps it
     /// reading as a living face instead of a metronome.
-    static func startBlinking(on face: Entity) {
+    func startBlinking(on face: Entity) {
         guard face.findEntity(named: "eyes") != nil else { return }
 
         let task = Task { [weak face] in
@@ -638,21 +544,21 @@ enum CharacterEntityFactory {
     /// A single blink: squash the eyes' Y scale down to nearly flat then
     /// back up to full, close-then-open, awaiting each leg so the loop
     /// above doesn't queue the next blink's wait on top of this one.
-    private static func blinkOnce(_ face: Entity) async {
+    private func blinkOnce(_ face: Entity) async {
         guard let eyes = face.findEntity(named: "eyes") else { return }
 
         let closeDuration = 0.07
         let openDuration = 0.09
 
         var closed = eyes.transform
-        closed.scale.y = assetScale * 0.05
+        closed.scale.y = Self.assetScale * 0.05
         eyes.move(to: closed, relativeTo: eyes.parent, duration: closeDuration, timingFunction: .easeIn)
         try? await Task.sleep(nanoseconds: UInt64(closeDuration * 1_000_000_000))
 
         guard !Task.isCancelled else { return }
 
         var open = eyes.transform
-        open.scale.y = assetScale
+        open.scale.y = Self.assetScale
         eyes.move(to: open, relativeTo: eyes.parent, duration: openDuration, timingFunction: .easeOut)
         try? await Task.sleep(nanoseconds: UInt64(openDuration * 1_000_000_000))
     }
@@ -665,7 +571,7 @@ enum CharacterEntityFactory {
     /// `makeEyePair`. Names the two children "\(assetName)Left" /
     /// "\(assetName)Right" (e.g. "eyebrowLeft"/"eyebrowRight") so callers
     /// like `setExpression` can find them again after cloning.
-    private static func makeMirroredPair(
+    private func makeMirroredPair(
         assetName: String,
         separation: Float,
         scale: Float
@@ -692,8 +598,8 @@ enum CharacterEntityFactory {
         return group
     }
 
-    private static func makeEyebrowPair() async throws -> Entity {
-        try await makeMirroredPair(assetName: "eyebrow", separation: eyeSeparation, scale: assetScale)
+    private func makeEyebrowPair() async throws -> Entity {
+        try await makeMirroredPair(assetName: "eyebrow", separation: Self.eyeSeparation, scale: Self.assetScale)
     }
 
     // MARK: Asset loading
@@ -706,297 +612,10 @@ enum CharacterEntityFactory {
     /// to be explicit about which corrective scale applies: face parts
     /// pass the shared `assetScale`, accessories pass their own
     /// `Personality.accessoryScale`.
-    private static func loadAsset(named name: String, scale: Float, in bundle: Bundle = .main) async throws -> Entity {
+    private func loadAsset(named name: String, scale: Float, in bundle: Bundle = .main) async throws -> Entity {
         let entity = try await Entity(named: name, in: bundle)
         entity.scale = SIMD3<Float>(repeating: scale)
         return entity
     }
 
-    // ============================================================
-    // MARK: - Speech bubble
-    // ============================================================
-    //
-    //  Builds a 3D "speech bubble" -- a rounded, semi-transparent
-    //  gradient-filled background plate plus extruded 3D text plus a
-    //  small pointer/tail -- used to show what the classifier thinks the
-    //  tapped object is. Also owns the bubble's slide+fade in/out
-    //  animations, since "how a bubble appears/disappears" is part of
-    //  what makes it a bubble, not something the caller should
-    //  reimplement.
-    //
-    //  Visual language matches the 2D `SpeechBubble` SwiftUI view's
-    //  "system" style -- same gold gradient, same dark text -- just
-    //  expressed in RealityKit terms instead of SwiftUI ones. The
-    //  background plate is a true pill/stadium shape (fully rounded
-    //  ends) and renders semi-transparent so it doesn't fully occlude
-    //  whatever real-world object it's pointing at.
-    //
-    //  Plain-English primer: `MeshResource.generateText(...)` turns a
-    //  Swift string into an actual 3D mesh (letters with real depth, not
-    //  a flat picture of text), the same way `generateSphere`/
-    //  `generateBox` turn numbers into 3D shapes. `UnlitMaterial` is used
-    //  instead of the eyes' `SimpleMaterial` because unlit materials
-    //  render at a flat, constant brightness regardless of scene
-    //  lighting -- important for text, which needs to stay legible even
-    //  in a dim room. RealityKit materials don't support gradients out
-    //  of the box, so the gradient fill below is done by rendering a
-    //  tiny top-to-bottom gradient image with Core Graphics and using
-    //  that as the material's texture. Transparency on an `UnlitMaterial`
-    //  also requires explicitly opting into `.transparent` blending --
-    //  alpha in the color/texture is otherwise ignored.
-    //
-    //  Background shape note: the plate uses `generatePlane(width:height:
-    //  cornerRadius:)`, not `generateBox`. A box's corner radius gets
-    //  clamped relative to its *smallest* dimension across all three
-    //  axes -- with a paper-thin depth like this plate's, that clamp
-    //  effectively zeroes out any rounding no matter how large a value
-    //  is requested. A plane has no depth axis to clamp against, so the
-    //  requested radius is honored in full, which is what actually
-    //  produces a pill shape.
-    //
-
-    // MARK: Bubble palette (kept in step with ChatStyle in the 2D chat UI)
-
-    static let fillTop: UIColor    = UIColor(red: 0.953, green: 0.788, blue: 0.412, alpha: 1) // #F3C969
-    static let fillBottom: UIColor = UIColor(red: 0.878, green: 0.659, blue: 0.243, alpha: 1) // #E0A83E
-    static let textColor: UIColor  = UIColor(red: 0.290, green: 0.231, blue: 0.122, alpha: 1) // #4A3B1F
-
-    static let fontSize: Float = 0.014
-    static let extrusionDepth: Float = 0.002
-    static let horizontalPadding: Float = 0.04   // extra roomy so short text still reads as a pill, not a circle
-    static let verticalPadding: Float = 0.03
-
-    /// Alpha applied to the bubble background (and tail) only -- text
-    /// stays fully opaque so it's always legible over whatever real-world
-    /// surface is showing through the semi-transparent plate.
-    static let backgroundOpacity: Float = 0.7
-
-    /// Widest a bubble is allowed to get before text wraps onto a new
-    /// line, in meters. `generateText` only wraps at all if given a
-    /// non-zero container width to wrap against -- a `.zero` containerFrame
-    /// disables wrapping no matter what `lineBreakMode` is set to, so this
-    /// is what actually makes wrapping happen, not just an aesthetic knob.
-    static let maxTextWidth: Float = 0.24
-
-    /// Builds the full bubble reading `message`, centered on its own
-    /// local origin so the caller can freely position it before
-    /// attaching it (via `attachBubble`) to a character container. Long
-    /// text wraps onto additional lines (growing the bubble downward)
-    /// instead of stretching the bubble wider than `maxTextWidth`.
-    ///
-    /// Carries no `BillboardComponent` of its own -- like the face, it
-    /// relies on the character container's single shared billboard.
-    static func makeTextBubble(text message: String) -> Entity {
-        let group = Entity()
-
-        // A generously tall container so wrapped lines always fit --
-        // only the width is a real constraint here, height is just "big
-        // enough to never clip."
-        let containerFrame = CGRect(
-            x: 0, y: 0,
-            width: CGFloat(maxTextWidth),
-            height: CGFloat(maxTextWidth) * 4
-        )
-
-        let textMesh = MeshResource.generateText(
-            message,
-            extrusionDepth: extrusionDepth,
-            font: .systemFont(ofSize: CGFloat(fontSize)),
-            containerFrame: containerFrame,
-            alignment: .center,
-            lineBreakMode: .byWordWrapping
-        )
-        let textBounds = textMesh.bounds
-
-        let textEntity = ModelEntity(
-            mesh: textMesh,
-            materials: [UnlitMaterial(color: textColor)]
-        )
-        // `generateText` places its origin at the text block's bottom-left
-        // corner, not its center, so re-center it around (0, 0) ourselves.
-        // Note this re-centers on the *actual* wrapped extents (from
-        // textBounds), not on `containerFrame`, so short one-line
-        // messages still sit centered rather than left-aligned inside
-        // the wider container box.
-        textEntity.position = [
-            -textBounds.center.x,
-            -textBounds.center.y,
-            extrusionDepth / 2 + 0.0005,  // sits just proud of the bubble background's front face
-        ]
-
-        // Bubble sizes itself to the *wrapped* text extents, so it grows
-        // down (taller) for long messages rather than out (wider) --
-        // width is naturally capped near maxTextWidth once wrapping kicks in.
-        let bubbleWidth = textBounds.extents.x + horizontalPadding
-        let bubbleHeight = textBounds.extents.y + verticalPadding
-
-        // True pill/stadium shape: corner radius = half the height, so
-        // both ends are fully rounded semicircles. `generatePlane` honors
-        // this in full since (unlike `generateBox`) there's no depth axis
-        // for the radius to get clamped against.
-        let cornerRadius = bubbleHeight / 2
-
-        let fillMaterial = gradientMaterial()
-
-        // `generatePlane(width:height:cornerRadius:)` -- the two-parameter
-        // (width/height, not width/depth) overload -- builds a flat plane
-        // facing along +Z, i.e. already oriented like a vertical card
-        // facing the camera, which is exactly what a billboarded
-        // background plate needs.
-        let bubbleMesh = MeshResource.generatePlane(
-            width: bubbleWidth,
-            height: bubbleHeight,
-            cornerRadius: cornerRadius
-        )
-        let bubbleBackground = ModelEntity(mesh: bubbleMesh, materials: [fillMaterial])
-
-        // A small square, rotated 45 degrees and flattened, standing in as
-        // the speech-bubble "tail" pointing down toward the object. Reuses
-        // `fillMaterial` so it automatically matches the background's
-        // gradient and transparency.
-        let tailSize: Float = 0.012
-        let tailMesh = MeshResource.generateBox(size: tailSize, cornerRadius: 0.001)
-        let tail = ModelEntity(mesh: tailMesh, materials: [fillMaterial])
-        tail.position = [0, -bubbleHeight / 2, 0]
-        tail.transform.rotation = simd_quatf(angle: .pi / 4, axis: [0, 0, 1])
-        tail.scale = [0.6, 0.6, 0.3]
-
-        group.addChild(bubbleBackground)
-        group.addChild(tail)
-        group.addChild(textEntity)
-
-        return group
-    }
-
-    // MARK: Gradient fill
-
-    /// Builds an `UnlitMaterial` whose base color is a small top-to-bottom
-    /// gradient texture, matching `ChatStyle`'s `LinearGradient(startPoint:
-    /// .top, endPoint: .bottom)` for the system bubble, rendered at
-    /// `backgroundOpacity`. Falls back to a flat, semi-transparent
-    /// mid-tone if texture generation ever fails, so a bubble is never
-    /// left uncolored.
-    private static func gradientMaterial() -> UnlitMaterial {
-        var material = UnlitMaterial()
-
-        // Without this, alpha in the color/texture below is ignored and
-        // the bubble renders fully opaque regardless of alpha values.
-        material.blending = .transparent(opacity: .init(floatLiteral: 1.0))
-
-        if let texture = gradientTexture(top: fillTop, bottom: fillBottom) {
-            material.color = .init(
-                tint: .white.withAlphaComponent(CGFloat(backgroundOpacity)),
-                texture: .init(texture)
-            )
-        } else {
-            material.color = .init(tint: fillBottom.withAlphaComponent(CGFloat(backgroundOpacity)))
-        }
-        return material
-    }
-
-    /// Renders a thin vertical gradient strip (top color -> bottom color)
-    /// and wraps it as a `TextureResource`. A narrow, short image is all
-    /// that's needed since it's stretched across a flat plate face.
-    /// Alpha is baked directly into the gradient stops (not just applied
-    /// via the material's tint) so the texture itself is genuinely
-    /// semi-transparent.
-    private static func gradientTexture(
-        top: UIColor,
-        bottom: UIColor,
-        size: CGSize = CGSize(width: 4, height: 64)
-    ) -> TextureResource? {
-        let renderer = UIGraphicsImageRenderer(size: size)
-        let image = renderer.image { context in
-            let colorSpace = CGColorSpaceCreateDeviceRGB()
-            let alpha = CGFloat(backgroundOpacity)
-            guard let gradient = CGGradient(
-                colorsSpace: colorSpace,
-                colors: [
-                    top.withAlphaComponent(alpha).cgColor,
-                    bottom.withAlphaComponent(alpha).cgColor
-                ] as CFArray,
-                locations: [0, 1]
-            ) else { return }
-
-            // Clear first -- UIGraphicsImageRenderer defaults to an
-            // opaque backing otherwise, which would flatten our alpha
-            // gradient onto solid white before it ever reaches the GPU.
-            context.cgContext.clear(CGRect(origin: .zero, size: size))
-            context.cgContext.drawLinearGradient(
-                gradient,
-                start: CGPoint(x: size.width / 2, y: 0),
-                end: CGPoint(x: size.width / 2, y: size.height),
-                options: []
-            )
-        }
-
-        return try? TextureResource(image: image as! CGImage, options: .init(semantic: .color))
-    }
-
-    // MARK: Bubble animation
-
-    /// Slides the bubble up into `finalPosition` while fading it in from
-    /// transparent. Callers are expected to have already parented the
-    /// bubble and set its starting (offset, opacity-zero) state before
-    /// calling this.
-    static func animateIn(
-        _ bubble: Entity,
-        to finalPosition: SIMD3<Float>,
-        duration: TimeInterval,
-        timingFunction: AnimationTimingFunction = .easeOut
-    ) {
-        var target = bubble.transform
-        target.translation = finalPosition
-        bubble.move(to: target, relativeTo: bubble.parent, duration: duration, timingFunction: timingFunction)
-
-        let fadeIn = FromToByAnimation<Float>(
-            from: 0,
-            to: 1,
-            duration: duration,
-            timing: timingFunction,
-            bindTarget: .opacity
-        )
-        if let fadeInAnimation = try? AnimationResource.generate(with: fadeIn) {
-            bubble.playAnimation(fadeInAnimation)
-        }
-    }
-
-    /// Slides the bubble down by `offset` while fading it out, calling
-    /// `completion` once the animation duration has elapsed. Does NOT
-    /// remove the bubble from its parent -- that's an entity-graph/state
-    /// decision left to the caller, done inside `completion`.
-    static func animateOut(
-        _ bubble: Entity,
-        offset: SIMD3<Float>,
-        duration: TimeInterval,
-        timingFunction: AnimationTimingFunction = .easeIn,
-        completion: (() -> Void)? = nil
-    ) {
-        var target = bubble.transform
-        target.translation -= offset
-        bubble.move(to: target, relativeTo: bubble.parent, duration: duration, timingFunction: timingFunction)
-
-        let fadeOut = FromToByAnimation<Float>(
-            from: 1,
-            to: 0,
-            duration: duration,
-            timing: timingFunction,
-            bindTarget: .opacity
-        )
-        if let fadeOutAnimation = try? AnimationResource.generate(with: fadeOut) {
-            bubble.playAnimation(fadeOutAnimation)
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
-            completion?()
-        }
-    }
 }
-
-// MARK: - Back-compat aliases
-//
-// Any other call site in the app that still spells out the old,
-// pre-merge factory names keeps compiling unchanged -- both names now
-// just point at the one merged type above.
-typealias FaceEntityFactory = CharacterEntityFactory
-typealias BubbleEntityFactory = CharacterEntityFactory

@@ -4,7 +4,7 @@
 
 ## 1. Snapshot and source of truth
 
-This guide describes the repository as reconciled on **2026-08-29** on branch **`current-main`**.
+This guide describes the repository as reconciled on **2026-09-01** on branch **`current-main`**.
 
 - Repository: `/Users/dzikryaji/Documents/code/Swift/Kida`
 - Branch created for this snapshot: `current-main`
@@ -14,7 +14,8 @@ This guide describes the repository as reconciled on **2026-08-29** on branch **
 - Phase 1 checkpoint: `38118d9` (`test: establish client and server characterization harnesses`) verified
 - Phase 2 checkpoint: `c8c9dce` (`refactor: extract deterministic domain policies`) verified
 - Phase 3 checkpoint: `e2f21a9` (`refactor: split external service adapters`) verified
-- Phase 4 orchestration/MVVM work is technically complete but unstaged/uncommitted; physical-device smoke and the human checkpoint remain pending
+- Phase 4 checkpoint: `56ca018` (`refactor: extract scan workflow coordinators`) verified; the signed current source launched on an iPhone 26.6.1 and the user confirmed the complete physical scan/chat/save checklist passed
+- Phase 5 technical gate: current uncommitted source passed server, complete iOS, unsigned-build, and physical-device validation; the required human checkpoint is still pending
 - Xcode used to verify the app: Xcode 26.6, build 17F113
 - Verification: unsigned Debug build for a generic iOS device succeeded with the iPhoneOS 26.5 SDK
 - Important provenance: the initial audit observed pre-existing uncommitted app changes. Before the accepted baseline was created, the user directed that unrelated app changes be restored. Commit `ba775da` adds only this guide and `REFACTORING_TDD_PLAN.md`; its production source tree therefore matches parent `ecd14bc`. Claims originating from the earlier live-tree audit must be reverified against this reproducible baseline during characterization and the mandatory final architecture reconciliation.
@@ -134,9 +135,9 @@ Kida/
 ├── AR/
 │   ├── ARViewContainer.swift      SwiftUI ↔ RealityKit bridge and scan tap
 │   ├── CharacterSceneController.swift  RealityKit scene lifecycle behind opaque IDs
-│   ├── CharacterEntityFactory.swift  Live face/accessory/bubble entity factory
-│   ├── BubbleEntityFactory.swift  Older/alternate bubble implementation
-│   ├── FaceEntityFactory.swift    Older/alternate face implementation and AI bridges
+│   ├── CharacterContainerFactory.swift  Stable billboard container and named attachment graph
+│   ├── CharacterFaceFactory.swift  Base face, expressions, blinking and accessories
+│   ├── CharacterBubbleFactory.swift  Bubble mesh, material, layout and animation
 │   └── Model/*.usdz               Face parts and personality accessories
 ├── Domain/
 │   ├── Models/ObjectIntelligenceCard.swift  Object-card contract and sanitation
@@ -174,12 +175,17 @@ Kida/
 │   ├── StickerService.swift       Focused Mac sticker HTTP client
 │   ├── SpeechRecognitionService.swift Apple ASR lifecycle
 │   └── supporting factories/loggers/normalizers
+├── Features/
+│   ├── Scan/Components/           Camera, status, message, confirmation and toolbar views
+│   └── Collection/
+│       ├── CollectionScene.swift  SwiftData composition edge
+│       ├── CollectionView.swift   Repository-free collection composition
+│       └── Components/            Header, empty state, grid, cards, detail and delete overlay
 ├── View/
 │   ├── RootView.swift             Splash/onboarding/main state machine
 │   ├── ContentView.swift          Scan/Collection tabs
-│   ├── ScanView.swift             Main AR and conversation UI
-│   ├── CollectionView.swift       Persistent grid and deletion
-│   └── overlays/components        Confirmation and collection presentation
+│   ├── ScanView.swift             Scan feature composition and ephemeral UI state
+│   └── confirmation/onboarding views
 ├── ViewModel/
 │   ├── ScanViewModel.swift        Presentation state, UI intents and effect mapping
 │   └── CollectionViewModel.swift  Collection presentation logic
@@ -286,9 +292,9 @@ Concurrency/race control is deliberate. `ScanViewState` derives scan/understandi
 
 ## 9. AR character system
 
-The live path uses `CharacterSceneController` backed by `CharacterEntityFactory`. The controller owns anchors, replaceable faces/bubbles, accessory state and cleanup. A placement anchor owns one entity named `kida.character`; that entity has `BillboardComponent`, so the whole face and bubble continuously face the camera. Its replaceable children are named `face` and `bubble`.
+The live path uses `CharacterSceneController` with three injected, focused collaborators. `CharacterContainerFactory` creates the billboarded `kida.character` container and its named `face` and `bubble` attachment graph. `CharacterFaceFactory` owns face assembly, expressions, blinking, cache/preload and accessories. `CharacterBubbleFactory` owns bubble mesh, material, text layout and visual animation. The controller retains anchors, scene identity, replacement generations, timing, attachment and cleanup.
 
-The base face is assembled asynchronously from `eyes.usdz`, a mirrored pair of `eyebrow.usdz`, and `mouth.usdz`. It is cached/prewarmed. Expressions transform the mouth, eyebrows and eye separation. Blinking runs in cancellable per-face tasks.
+One placement anchor owns one entity named `kida.character`; that entity alone has `BillboardComponent`, so the face and bubble continuously face the camera. The replaceable children remain named `face` and `bubble`. The base face is assembled asynchronously from `eyes.usdz`, a mirrored pair of `eyebrow.usdz`, and `mouth.usdz`. It is cached/prewarmed. Expressions transform the mouth, eyebrows and eye separation. Blinking runs in cancellable per-face tasks.
 
 Personality-to-asset contract:
 
@@ -302,7 +308,7 @@ Personality-to-asset contract:
 
 The rich `Emotion` model contains nine values, but `ObjectPersonality.swift` collapses the live AR output to happy, sad or angry. The VLM prompt is also restricted to those three. Bubble text is a RealityKit text mesh placed on a generated rounded visual with animated opacity/position.
 
-`FaceEntityFactory.swift` and `BubbleEntityFactory.swift` remain in the target as older/alternate implementations. New work should first confirm whether it belongs in the live `CharacterEntityFactory` path to avoid maintaining two rigs.
+The former `CharacterEntityFactory`, `FaceEntityFactory`, and `BubbleEntityFactory` files were removed after reference/build evidence, focused visual contracts, full tests, and current-source physical AR validation proved the canonical path preserves behavior.
 
 ## 10. Object understanding and persona generation
 
@@ -467,7 +473,7 @@ Security reality: Gemini and ElevenLabs keys are expanded into the app bundle an
 - Server environment variables use uppercase `KIDA_...`; client build variables use uppercase names mapped into Pascal/camel Info.plist keys.
 - RealityKit lookup names are stable string contracts (`kida.character`, `face`, `bubble`, named face parts). Treat changes as migrations.
 - Historical casing remains inconsistent in comments/project metadata (`kida`, `Kida`). Avoid adding another target/project or directory that differs only by case.
-- `CharacterEntityFactory` is the active rig. The separate `FaceEntityFactory.swift`/`BubbleEntityFactory.swift` files are comment-only history; live compatibility names are typealiases in `CharacterEntityFactory.swift`. Remove the comment-only files only through the recorded dead-code proof.
+- AR factory names describe one responsibility: `CharacterContainerFactory`, `CharacterFaceFactory`, and `CharacterBubbleFactory`. `CharacterSceneController` is the only production scene lifecycle owner.
 
 ## 17. Replication procedure from zero
 
@@ -510,7 +516,7 @@ Minimum behavioral acceptance checklist:
 
 These are observations of the current implementation, not hypothetical redesign suggestions:
 
-1. Phase 4 orchestration work passes its technical gates but is unstaged/uncommitted; the required human checkpoint and physical-device smoke are still pending, so this interim snapshot is not immutable yet.
+1. Phase 5 technical work and all automated/physical gates pass, but its human-created checkpoint is still pending; this remains an interim snapshot until that commit is verified.
 2. The README says SAM has a Vision fallback, but production `AppDependencies` composes SAM only. `HybridObjectSegmenter` must be wired for that claim to be true.
 3. README/server comments describe on-device sticker fallback, but the current client has remote-only sticker generation.
 4. README describes `AVSpeechSynthesizer` fallback, but current TTS is ElevenLabs or silence.
@@ -521,9 +527,9 @@ These are observations of the current implementation, not hypothetical redesign 
 9. The server uses a development-grade threaded standard-library HTTP stack and in-memory caches. It has no durable cache, rate limiting, observability backend or production process manager.
 10. Direct client-side Gemini and ElevenLabs secrets are unsuitable for a broadly distributed production app.
 11. `INTEGRATION_NOTES.md` still says several AI files are unwired, but the filesystem-synchronized Xcode target now compiles them and `ScanViewModel` calls them.
-12. Duplicate/alternate face and bubble factories increase the chance of editing the wrong implementation.
+12. The duplicate AR factory gap is closed; the remaining 621-line face factory is focused but still large enough to monitor during future changes.
 13. The app is roughly 300 MB in the repository, dominated by Core ML weights and USDZ assets; cloning, app size and device memory/performance should be monitored.
-14. A full unsigned device build succeeds, but camera/AR/ASR/TTS/VLM/sticker behavior still requires physical-device and service integration testing; the registered iPhone 26.6 was offline at Phase 4 close.
+14. The Phase 5 current source builds, installs, and launches on an iPhone 26.6.1. The user confirmed ordinary and blank/low-detail scans, canonical AR visuals/transitions, text/voice chat, cancellation, save/collection/delete, and unavailable-provider behavior.
 15. Onboarding completion is not persisted, despite the earlier guide/acceptance claim that later launches skip it.
 16. Swift 6 migration is blocked by recorded SAM2 model/helper isolation warnings, Vision `CVPixelBuffer` Sendable/await warnings, and `AIDebugLogger` isolation warnings.
 17. The current heuristic server response uses the grammatically incorrect phrases “a object” and “as a object”; contract fixtures preserve this until a lower-priority gap test approves correction.
@@ -534,9 +540,9 @@ At documentation time:
 
 - Xcode discovers three targets (`Kida`, `KidaTests`, `KidaUITests`) and one generated `Kida` scheme.
 - An unsigned Debug build for generic iOS using SDK 26.5 completed with `** BUILD SUCCEEDED **`.
-- The Phase 4 local gate passes 75 Python tests, the expanded Swift unit/contract suite and one XCUITest navigation smoke test in the complete iOS scheme, plus the unsigned generic-iOS build.
-- Final Phase 4 incremental gates emit the carried `UIRequiresFullScreen` iOS 26 deprecation warning and a non-failing LLDB debugger-store diagnostic; earlier clean-build evidence retains the known SAM/Vision/logger concurrency warnings. None is suppressed.
-- The pending Phase 4 snapshot adds typed presentation state and focused scan, conversation, save, and scene owners; `ScanViewModel` falls from 925 to 490 lines and no longer imports platform scene/image/persistence frameworks or constructs adapters.
+- The Phase 5 local gate passes 75 Python tests, the expanded Swift unit/contract/presentation suite and two XCUITest journeys in the complete iOS scheme, plus the unsigned generic-iOS build.
+- Final Phase 5 gates emit the carried `UIRequiresFullScreen` deprecation, SAM/Vision/logger concurrency warnings, and non-failing LLDB debugger-store diagnostic. None is suppressed.
+- Phase 5 establishes one canonical AR production path, reduces `ScanView` from 711 to 216 lines, moves collection repository construction to `CollectionScene`, and adds deterministic Debug-only UI smoke composition.
 - Repository disk usage was about 300 MB; bundled SAM model content was about 90 MB and AR USDZ models about 36 MB.
 - The structured Python suite collects without Pillow or ML dependencies because Pillow is imported only at the image-processing boundary; follow `TESTING.md` using `Server/requirements-dev.txt`.
 

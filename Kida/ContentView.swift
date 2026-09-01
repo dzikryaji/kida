@@ -53,7 +53,7 @@ struct ContentView: View {
                 systemImage: AppTab.collection.icon,
                 value: .collection
             ) {
-                CollectionView(isDetailPresented: $isCollectionDetailPresented)
+                CollectionScene(isDetailPresented: $isCollectionDetailPresented)
                     .toolbar(isCollectionDetailPresented ? .hidden : .visible, for: .tabBar)
             }
         }

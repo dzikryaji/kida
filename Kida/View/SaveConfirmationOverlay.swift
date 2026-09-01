@@ -45,6 +45,7 @@ struct SaveConfirmationOverlay: View {
                         .background(Color.white)
                         .clipShape(Capsule())
                     }
+                    .accessibilityIdentifier("scan.saveConfirmation.confirm")
                     .disabled(isSaving)
 
                     Button(action: onNotNow) {
@@ -56,6 +57,7 @@ struct SaveConfirmationOverlay: View {
                             .background(Color.white.opacity(0.2))
                             .clipShape(Capsule())
                     }
+                    .accessibilityIdentifier("scan.saveConfirmation.notNow")
                     .disabled(isSaving)
                     .opacity(isSaving ? 0.55 : 1)
                 }

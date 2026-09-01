@@ -1,18 +1,19 @@
 # Refactoring execution state
 
 - Initiative status: Active
-- Active phase: Phase 4
-- Phase status: Technical Complete — awaiting human checkpoint and physical-device smoke
-- Active task: None
-- Task status: P4-T14 complete
-- Blocked on: Human-created Phase 4 checkpoint and physical-device smoke evidence; Aji’s iPhone 26.6 is registered but offline.
+- Active phase: Phase 5
+- Phase status: Active
+- Active task: P5-T10
+- Task status: Technical Complete; Awaiting Human Checkpoint
+- Blocked on: Required human-created Phase 5 commit has not been created or verified
 - Authoritative branch/worktree: `current-main` at `/Users/dzikryaji/Documents/code/Swift/Kida`
-- Last completed phase: Phase 3
-- Last completed task: P4-T14
-- Last verified Git SHA: `e2f21a93f60d224edafd3ab238ee1b9d1f1967f5`
+- Last completed phase: Phase 4
+- Last completed task: P5-T10 technical gate
+- Last verified Git SHA: `56ca018f2917aff3536292ef73da911b453a94c3`
+- Previous-phase checkpoint: `56ca018f2917aff3536292ef73da911b453a94c3` (`refactor: extract scan workflow coordinators`)
 - Human-created commits in active phase: None
-- Required commit checkpoint: Pending after Phase 4 technical exit gate
-- Last updated by/date: Codex / 2026-08-29
+- Required commit checkpoint: Pending after Phase 5 technical exit gate
+- Last updated by/date: Codex / 2026-09-01
 
 ## Lock invariant
 

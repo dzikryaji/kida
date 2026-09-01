@@ -19,8 +19,8 @@ protocol CharacterSceneControlling: AnyObject {
     func isCurrent(_ sceneID: CharacterSceneID) -> Bool
     func remove()
     func showNeutralFace(in sceneID: CharacterSceneID, animated: Bool) async
-    func showPersonality(_ personality: CharacterEntityFactory.Personality, in sceneID: CharacterSceneID, animated: Bool) async
-    func setExpression(_ expression: CharacterEntityFactory.Expression)
+    func showPersonality(_ personality: CharacterFaceFactory.Personality, in sceneID: CharacterSceneID, animated: Bool) async
+    func setExpression(_ expression: CharacterFaceFactory.Expression)
     func showBubble(_ text: String, in sceneID: CharacterSceneID)
     func setBubbleText(_ text: String, in sceneID: CharacterSceneID)
 }
@@ -28,13 +28,15 @@ protocol CharacterSceneControlling: AnyObject {
 @MainActor
 final class CharacterSceneController: CharacterSceneControlling {
     private let placementCoordinator: ScanPlacementCoordinator
+    private let faceFactory: any CharacterFaceBuilding
+    private let bubbleFactory: any CharacterBubbleBuilding
     private var anchor: AnchorEntity?
     private weak var face: Entity?
     private weak var bubble: Entity?
     private weak var character: Entity?
     private var faceHasAccessory = false
-    private var currentPersonality: CharacterEntityFactory.Personality = .caregiver
-    private var currentExpression: CharacterEntityFactory.Expression = .sad
+    private var currentPersonality: CharacterFaceFactory.Personality = .caregiver
+    private var currentExpression: CharacterFaceFactory.Expression = .sad
     private var faceBuildGeneration = 0
     private var nextSceneID: UInt64 = 0
     private(set) var currentSceneID: CharacterSceneID?
@@ -42,14 +44,20 @@ final class CharacterSceneController: CharacterSceneControlling {
     private let faceAnimationDuration: TimeInterval = 0.3
     private let bubbleAnimationDuration: TimeInterval = 0.3
     private let bubbleSlideOffset: Float = 0.03
-    private let bubbleYOffset: Float = CharacterEntityFactory.eyebrowVerticalOffset + 0.10
+    private let bubbleYOffset: Float = CharacterFaceFactory.eyebrowVerticalOffset + 0.10
     private let bubbleZOffset: Float = 0.025
 
     var hasPlacedCharacter: Bool { anchor != nil }
     var hasPersonalityAccessory: Bool { faceHasAccessory }
 
-    init(placementService: ARPlacementServicing) {
+    init(
+        placementService: ARPlacementServicing,
+        faceFactory: (any CharacterFaceBuilding)? = nil,
+        bubbleFactory: (any CharacterBubbleBuilding)? = nil
+    ) {
         placementCoordinator = ScanPlacementCoordinator(service: placementService)
+        self.faceFactory = faceFactory ?? CharacterFaceFactory()
+        self.bubbleFactory = bubbleFactory ?? CharacterBubbleFactory()
     }
 
     func place(at point: CGPoint, in arView: ARViewReference) -> CharacterSceneID? {
@@ -70,7 +78,7 @@ final class CharacterSceneController: CharacterSceneControlling {
 
     func remove() {
         faceBuildGeneration += 1
-        if let face { CharacterEntityFactory.stopAnimations(for: face) }
+        if let face { faceFactory.stopAnimations(for: face) }
         anchor?.removeFromParent()
         anchor = nil
         face = nil
@@ -85,17 +93,17 @@ final class CharacterSceneController: CharacterSceneControlling {
     }
 
     func showPersonality(
-        _ personality: CharacterEntityFactory.Personality,
+        _ personality: CharacterFaceFactory.Personality,
         in sceneID: CharacterSceneID,
         animated: Bool
     ) async {
         currentPersonality = personality
-        if let face { CharacterEntityFactory.stopAnimations(for: face) }
+        if let face { faceFactory.stopAnimations(for: face) }
         await addFace(personality: personality, in: sceneID, animated: animated)
     }
 
     private func addFace(
-        personality: CharacterEntityFactory.Personality?,
+        personality: CharacterFaceFactory.Personality?,
         in sceneID: CharacterSceneID,
         animated: Bool
     ) async {
@@ -104,16 +112,16 @@ final class CharacterSceneController: CharacterSceneControlling {
         do {
             let newFace: Entity
             if let personality {
-                newFace = try await CharacterEntityFactory.makeFace(personality: personality)
+                newFace = try await faceFactory.makeFace(personality: personality)
             } else {
-                newFace = try await CharacterEntityFactory.makeBaseFace()
+                newFace = try await faceFactory.makeBaseFace()
             }
             newFace.position = personality == .cautious
                 ? SIMD3<Float>(0, -0.05, 0)
                 : SIMD3<Float>.zero
             newFace.scale = animated ? SIMD3<Float>(repeating: 0.01) : SIMD3<Float>(repeating: 1)
             if animated, let personality {
-                CharacterEntityFactory.prepareAccessoryForWearAnimation(on: newFace, personality: personality)
+                faceFactory.prepareAccessoryForWearAnimation(on: newFace, personality: personality)
             }
 
             guard isCurrent(sceneID), generation == faceBuildGeneration,
@@ -122,36 +130,55 @@ final class CharacterSceneController: CharacterSceneControlling {
             else { return }
 
             let character = characterEntity(for: anchor)
-            CharacterEntityFactory.attachFace(newFace, to: character)
+            CharacterContainerFactory.attachFace(newFace, to: character)
             face = newFace
             faceHasAccessory = personality != nil
-            CharacterEntityFactory.setExpression(currentExpression, on: newFace, duration: 0)
+            faceFactory.setExpression(
+                currentExpression,
+                on: newFace,
+                duration: 0,
+                timingFunction: .easeInOut
+            )
             if animated {
-                CharacterEntityFactory.popIn(newFace, duration: faceAnimationDuration)
+                faceFactory.popIn(
+                    newFace,
+                    duration: faceAnimationDuration,
+                    timingFunction: .easeOut
+                )
                 if let personality {
-                    CharacterEntityFactory.wearAccessory(on: newFace, personality: personality)
+                    faceFactory.wearAccessory(
+                        on: newFace,
+                        personality: personality,
+                        duration: 0.42,
+                        delay: 0.16
+                    )
                 }
             }
-            CharacterEntityFactory.startBlinking(on: newFace)
+            faceFactory.startBlinking(on: newFace)
         } catch {
             print("Failed to build character face: \(error)")
         }
     }
 
-    func setExpression(_ expression: CharacterEntityFactory.Expression) {
+    func setExpression(_ expression: CharacterFaceFactory.Expression) {
         let animated = expression != currentExpression
         currentExpression = expression
         guard let face else { return }
-        CharacterEntityFactory.setExpression(expression, on: face, duration: animated ? 0.25 : 0)
+        faceFactory.setExpression(
+            expression,
+            on: face,
+            duration: animated ? 0.25 : 0,
+            timingFunction: .easeInOut
+        )
     }
 
     func showBubble(_ text: String, in sceneID: CharacterSceneID) {
         guard isCurrent(sceneID), let anchor else { return }
         bubble?.removeFromParent()
-        let newBubble = CharacterEntityFactory.makeTextBubble(text: text)
+        let newBubble = bubbleFactory.makeTextBubble(text: text)
         newBubble.position = bubbleFinalPosition()
         newBubble.components.set(OpacityComponent(opacity: 1))
-        CharacterEntityFactory.attachBubble(newBubble, to: characterEntity(for: anchor))
+        CharacterContainerFactory.attachBubble(newBubble, to: characterEntity(for: anchor))
         bubble = newBubble
     }
 
@@ -164,24 +191,30 @@ final class CharacterSceneController: CharacterSceneControlling {
     }
 
     private func addBubble(_ text: String, to anchor: AnchorEntity) {
-        let newBubble = CharacterEntityFactory.makeTextBubble(text: text)
+        let newBubble = bubbleFactory.makeTextBubble(text: text)
         let finalPosition = bubbleFinalPosition()
         newBubble.position = finalPosition - SIMD3<Float>(0, bubbleSlideOffset, 0)
         newBubble.components.set(OpacityComponent(opacity: 0))
-        CharacterEntityFactory.attachBubble(newBubble, to: characterEntity(for: anchor))
+        CharacterContainerFactory.attachBubble(newBubble, to: characterEntity(for: anchor))
         bubble = newBubble
         DispatchQueue.main.async { [weak self, weak newBubble] in
             guard let self, let newBubble, newBubble === self.bubble else { return }
-            CharacterEntityFactory.animateIn(newBubble, to: finalPosition, duration: self.bubbleAnimationDuration)
+            bubbleFactory.animateIn(
+                newBubble,
+                to: finalPosition,
+                duration: self.bubbleAnimationDuration,
+                timingFunction: .easeOut
+            )
         }
     }
 
     private func removeBubbleAnimated(completion: @escaping () -> Void) {
         guard let bubble else { completion(); return }
-        CharacterEntityFactory.animateOut(
+        bubbleFactory.animateOut(
             bubble,
             offset: SIMD3<Float>(0, bubbleSlideOffset, 0),
-            duration: bubbleAnimationDuration
+            duration: bubbleAnimationDuration,
+            timingFunction: .easeIn
         ) { [weak self, weak bubble] in
             bubble?.removeFromParent()
             if let self, self.bubble === bubble { self.bubble = nil }
@@ -195,11 +228,11 @@ final class CharacterSceneController: CharacterSceneControlling {
 
     private func characterEntity(for anchor: AnchorEntity) -> Entity {
         if let character, character.parent === anchor { return character }
-        if let existing = anchor.findEntity(named: CharacterEntityFactory.containerName) {
+        if let existing = anchor.findEntity(named: CharacterContainerFactory.containerName) {
             character = existing
             return existing
         }
-        let newCharacter = CharacterEntityFactory.makeCharacterContainer()
+        let newCharacter = CharacterContainerFactory.makeCharacterContainer()
         anchor.addChild(newCharacter)
         character = newCharacter
         return newCharacter

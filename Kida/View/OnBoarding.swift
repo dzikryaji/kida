@@ -30,6 +30,7 @@ struct OnBoarding: View {
                 Text("Get Started")
                     .fontWeight(.semibold)
                     .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("onboarding.getStarted")
                     .padding(.vertical, 8)
             }
             .buttonStyle(.borderedProminent)

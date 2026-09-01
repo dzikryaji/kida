@@ -229,5 +229,25 @@
 - Repository gate: branch `current-main` remains at human checkpoint `e2f21a9`; exactly one worktree exists; the index is empty; `git diff --check` passes. All Phase 4 changes remain unstaged and uncommitted.
 - Plan versus reality: all ordered extractions were delivered. `ScanFrameProcessor` remained a focused collaborator rather than being folded into the session coordinator, and `CharacterSceneController` owns placement plus scene entities so application coordinators stay platform-neutral. A P4-T11 characterization test caught and corrected delayed image publication introduced during P4-T06.
 - Carried gaps: grammar, onboarding persistence, hosted CI, Swift concurrency warnings, hybrid Vision default wiring, remote-only sticker behavior, silent TTS fallback, UI placeholders, and physical/provider validation remain explicitly owned by later work. No lower-priority product gap was silently changed.
-- Manual gate: Aji’s iPhone 26.6 remains offline. Use the P4-T13 checklist after reconnect/unlock/trust; do not record secrets, photos, child speech, or private network details.
+- Manual gate at technical close: Aji’s iPhone 26.6 was offline. The later connected-device result is recorded below; remaining observations still must not include secrets, photos, child speech, or private network details.
 - Checkpoint recommendation: human reviews the entire Phase 4 production/test/documentation scope and commits `refactor: extract scan workflow coordinators`. Codex did not stage or commit.
+
+
+### P4-T13 follow-up — connected device and partial manual evidence
+
+- Device: Aji’s iPhone, iOS 26.6.1, UDID ending `A01401C`; online on 2026-08-29.
+- Current-source build: signed successfully with local development team `89FT575Q4C` and separate test bundle `com.dzikryaji.kida2`; installed and launched successfully. The tracked production team and bundle ID were not changed.
+- Signing provenance: the original production identity could not provision because its Apple team account was unavailable on this Mac. The alternate test identity changes only signing/bundle identity, not source behavior.
+- Confirmed observation: a blank/low-detail scan returned the safe generic label `object`, consistent with the visual-understanding fallback. This does not independently prove a nil segmentation mask, but it confirms the low-detail scan remains usable rather than failing recognition outright.
+- Still unreported: ordinary-object placement; neutral/thinking/final transitions; persona accessory/expression; greeting text/audio; typed and voice chat; removal during suspended understanding/reply; save, collection inspection and deletion; and missing Mac/Gemini/ElevenLabs/sticker behavior.
+- Human checkpoint: `56ca018f2917aff3536292ef73da911b453a94c3` (`refactor: extract scan workflow coordinators`) verified; author and committer are Dzikry Aji Santoso.
+- Transition rule: Phase 5 remains locked until the user confirms these remaining observations passed or explicitly defers them with residual risk recorded.
+
+
+### P4-T13 final user confirmation
+
+- The user reported: `All remaining physical checks passed`.
+- Accepted coverage: ordinary scan and placement; neutral/thinking/final character; persona accessory/expression; greeting text/audio; typed and voice chat; removal during understanding/reply without stale reappearance; save, collection inspection and delete; and missing Mac/Gemini/ElevenLabs/sticker usability.
+- The earlier blank/low-detail scan returned the safe generic `object` fallback.
+- No secrets, private images, child content, or private network details were recorded.
+- Result: physical-device gate passed. Together with human checkpoint `56ca018`, Phase 4 is Complete and Phase 5 may begin sequentially at P5-T01.
