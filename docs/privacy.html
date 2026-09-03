@@ -97,11 +97,10 @@
 
 <nav>
   <div class="nav-inner">
-    <a class="brand" href="index.html">
+    <div class="brand">
       <img class="logo-nav" src="kida.png" alt="Kida logo" />
       <span class="wordmark">KID<span>A</span></span>
-    </a>
-    <div class="nav-links"><a href="index.html">How it works</a></div>
+    </div>
   </div>
 </nav>
 
@@ -109,7 +108,7 @@
   <div class="container">
     <h1>Privacy Policy</h1>
     <p style="margin-top:12px">How Kida handles what your camera sees and what your child says.</p>
-    <span class="updated">Last updated: 13 August 2026</span>
+    <span class="updated">Last updated: 31 August 2026</span>
   </div>
 </header>
 
@@ -118,7 +117,7 @@
   <section>
     <h2>The short version</h2>
     <p>Kida has <strong>no accounts, no sign-up, and no advertising</strong>. We do not ask for a name, email address, birthday, or phone number, and we do not use any analytics or tracking services.</p>
-    <p>Kida does, however, need to understand what your camera is pointed at and what your child is asking. To do that, it sends <strong>photos of the object</strong> and <strong>spoken audio</strong> to a small number of third-party services. Those are listed in full below.</p>
+    <p>Kida does, however, need to understand what your camera is pointed at and what your child is asking. To do that, it sends <strong>photos of the object</strong> and <strong>spoken audio</strong> to a small number of third-party services. Those are listed in full below. <strong>Kida asks your permission before any of it is sent</strong>, and works entirely on your device if you decline.</p>
     <p>Your scan history and saved photos stay <strong>on your device</strong>. We never receive them and cannot see them.</p>
   </section>
 
@@ -129,7 +128,7 @@
     <p>When your child points Kida at an object and scans it, the app captures a still image of that object. The image is sent to <strong>Google Gemini</strong> so the object can be identified and given a personality. The image is transmitted for the purpose of that single request.</p>
 
     <h3>Microphone audio and speech</h3>
-    <p>When your child asks the object a question, Kida records that audio and converts it to text using <strong>Apple's Speech Recognition</strong> service. By default this transcription is performed on Apple's servers rather than entirely on the device, which means the audio may leave the device. The resulting text is used to generate the object's reply.</p>
+    <p>When your child asks the object a question, Kida records that audio and converts it to text using <strong>Apple's Speech Recognition</strong> service. If you have allowed AI features, this transcription is performed on Apple's servers rather than entirely on the device, which means the audio leaves the device. If you have not, Kida forces the transcription to run on the device only, and the audio is never transmitted. The resulting text is used to generate the object's reply.</p>
 
     <h3>Generated reply text</h3>
     <p>The text of the object's spoken answer is sent to <strong>ElevenLabs</strong>, which turns it into an audio voice. Only the reply text is sent — no images and no recording of your child's voice.</p>
@@ -175,6 +174,13 @@
   </section>
 
   <section>
+    <h2>Your permission</h2>
+    <p>None of the sharing described above happens until you say yes. The first time you try to scan an object, Kida shows a screen that names each of the three services, states exactly what each one receives, and asks you to choose <strong>Allow</strong> or <strong>Not Now</strong>. No image, audio, or text leaves your device before you answer.</p>
+    <p>If you choose <strong>Not Now</strong>, Kida keeps working. Objects are recognised and given a personality by the AI built into your iPhone or iPad, speech is transcribed on the device itself, and the object replies in a text bubble rather than a spoken voice. Nothing is transmitted to Google, Apple, or ElevenLabs.</p>
+    <p>You can change your answer at any time from the <strong>AI &amp; Privacy</strong> button on the scan screen. Turning it off takes effect immediately and applies to every service listed above.</p>
+  </section>
+
+  <section>
     <h2>Children's privacy</h2>
     <p>Kida is designed to be used by children, typically alongside a parent or guardian.</p>
     <ul>
@@ -199,9 +205,10 @@
     <ul>
       <li><strong>Delete a single scan</strong> — remove it from your collection inside the app.</li>
       <li><strong>Delete everything</strong> — delete Kida from your device. All saved photos and scan history are erased with it.</li>
-      <li><strong>Revoke access</strong> — turn off camera, microphone, or speech recognition permission at any time in <em>Settings → Privacy &amp; Security</em> on your device.</li>
+      <li><strong>Withdraw your permission</strong> — tap <em>AI &amp; Privacy</em> on the scan screen and turn AI features off. Kida stops sending anything to Google, Apple, or ElevenLabs immediately and continues working on your device alone.</li>
+      <li><strong>Revoke system access</strong> — turn off camera, microphone, or speech recognition permission at any time in <em>Settings → Privacy &amp; Security</em> on your device.</li>
     </ul>
-    <p>Depending on where you live, you may have additional rights under laws such as the GDPR or the CCPA, including the right to access, correct, or erase personal data. Contact us at the address below and we will respond.</p>
+    <p>Depending on where you live, you may have additional rights under laws such as the GDPR or the CCPA, including the right to access, correct, or erase personal data. Because we operate no servers and store no copy of your content, there is nothing held by us to access, correct, or erase — exercising those rights is done entirely through the controls above, without needing to contact anyone.</p>
   </section>
 
   <section>
@@ -211,8 +218,8 @@
 
   <section>
     <h2>Contact</h2>
-    <p>Questions about this policy or about your data:</p>
-    <p><strong>Email:</strong> <a href="mailto:REPLACE-WITH-YOUR-EMAIL@example.com">REPLACE-WITH-YOUR-EMAIL@example.com</a></p>
+    <p>Kida has no accounts and no server, so there is no data of yours for us to look up, change, or delete on request — everything is in your hands through the controls described above.</p>
+    <p>For anything else about this policy, use the support link on Kida's App Store page.</p>
   </section>
 
 </main>

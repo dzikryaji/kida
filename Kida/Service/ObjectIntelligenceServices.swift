@@ -70,8 +70,10 @@ enum VisualUnderstandingProviderError: LocalizedError {
 }
 
 struct MacVLMVisualUnderstandingProvider: VisualUnderstandingProviding {
+    // Consent is checked here, not just in the UI: this is the last point before the
+    // object photo goes over the network, so a missing answer has to fail closed.
     var isAvailable: Bool {
-        configuration != nil
+        configuration != nil && CloudAIConsent.isAllowed
     }
 
     private let configuration: MacVLMConfiguration?
@@ -243,8 +245,9 @@ enum MacVLMVisualUnderstandingError: LocalizedError {
 }
 
 struct GeminiVisualUnderstandingProvider: VisualUnderstandingProviding {
+    // See MacVLMVisualUnderstandingProvider: no consent, no request.
     var isAvailable: Bool {
-        configuration != nil
+        configuration != nil && CloudAIConsent.isAllowed
     }
 
     private let configuration: GeminiConfiguration?

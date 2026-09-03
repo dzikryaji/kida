@@ -46,7 +46,9 @@ final class StickerService {
 struct RemoteStickerProvider {
     let configuration: MacVLMConfiguration?
 
-    var isAvailable: Bool { configuration != nil }
+    // The sticker cutout uploads the same object photo, so it gates on consent too.
+    // No consent → `makeSticker` returns nil and the collection saves the raw local image.
+    var isAvailable: Bool { configuration != nil && CloudAIConsent.isAllowed }
 
     func sticker(from image: UIImage) async throws -> UIImage {
         guard let configuration else {

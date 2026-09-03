@@ -15,7 +15,7 @@ enum AppStage {
 
 struct RootView: View {
     @State private var stage: AppStage = .splash
-    
+     
     var body: some View {
         switch stage {
         case .splash:

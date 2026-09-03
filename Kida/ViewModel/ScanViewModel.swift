@@ -39,6 +39,21 @@ class ScanViewModel: ObservableObject {
     @Published private(set) var persona: ObjectPersona?
     @Published private(set) var isReplying = false
     @Published private(set) var isUnderstandingObject = false
+
+    /// Drives the consent sheet in `ScanView`. Set when a scan is attempted before the
+    /// parent has answered; cleared by `resolveCloudAIConsent`.
+    @Published var isConsentPromptPresented = false
+
+    /// Whether the cloud tier is currently permitted — read by `ScanView` so the toolbar
+    /// toggle reflects the stored answer.
+    var isCloudAIAllowed: Bool { CloudAIConsent.isAllowed }
+
+    /// Records the parent's answer and closes the prompt. Every network provider reads the
+    /// same stored value, so denying here is enough to keep the app fully on-device.
+    func resolveCloudAIConsent(_ allowed: Bool) {
+        CloudAIConsent.set(allowed ? .allowed : .denied)
+        isConsentPromptPresented = false
+    }
     private var history: [ChatMessage] = []
     private var capturedImage: UIImage?
     private var capturedSegmentation: ObjectSegmentation?
@@ -135,6 +150,13 @@ class ScanViewModel: ObservableObject {
         in arView: ARView
     ) {
         guard placedAnchor == nil, !isScanning, !isUnderstandingObject else { return }
+
+        // App Store 5.1.1(i): the parent has to see what is sent and to whom, and answer,
+        // before the first scan. Nothing is captured until they do.
+        guard CloudAIConsent.hasBeenAsked else {
+            isConsentPromptPresented = true
+            return
+        }
 
         isScanning = true
         capturedImage = Self.image(from: pixelBuffer)

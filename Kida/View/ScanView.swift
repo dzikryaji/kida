@@ -18,7 +18,13 @@ struct ScanView: View {
     @State private var messageText = ""
     @State private var isListening = false
     @State private var isSavingToCollection = false
-    @State private var speech = SpeechRecognitionService()
+    // Without consent, transcription is forced on-device so the child's audio never
+    // reaches Apple's servers. The instance is rebuilt whenever the answer changes.
+    @State private var speech = SpeechRecognitionService(
+        requiresOnDeviceRecognition: !CloudAIConsent.isAllowed
+    )
+    @State private var showConsentSettings = false
+    @State private var speechUnavailableMessage: String?
     @State private var sentMessageTrail: [SentMessageBubbleModel] = []
 
     @FocusState private var isTyping: Bool
@@ -116,6 +122,15 @@ struct ScanView: View {
         }
     }
 
+    /// Records the parent's answer and rebuilds the speech service, because the on-device
+    /// requirement is fixed at init — a stale instance would keep the old routing.
+    private func applyConsentDecision(_ allowed: Bool) {
+        scanViewModel.resolveCloudAIConsent(allowed)
+        speech.stopListening(sendFinalTranscript: false)
+        isListening = false
+        speech = SpeechRecognitionService(requiresOnDeviceRecognition: !allowed)
+    }
+
     /// Mic → live speech-to-text into the field; the final transcript auto-sends.
     private func startListening() {
         isTyping = false
@@ -124,7 +139,17 @@ struct ScanView: View {
         speech.startListening(
             onTranscript: { messageText = $0 },
             onFinish: { final in isListening = false; sendText(final) },
-            onError: { _ in isListening = false }
+            onError: { message in
+                isListening = false
+                // On-device recognition isn't offered for every locale or device. When it
+                // fails there is no silent fallback to the server — that would be the exact
+                // transmission the parent declined — so say so and leave typing as the way in.
+                if !CloudAIConsent.isAllowed {
+                    speechUnavailableMessage = "Voice input needs to run on this device only, which isn't supported here. You can type your question instead, or turn on AI features in AI & Privacy."
+                } else {
+                    speechUnavailableMessage = message
+                }
+            }
         )
     }
 
@@ -317,6 +342,16 @@ struct ScanView: View {
                             showCloseConfirmation || showSaveConfirmation
                         )
                     }
+                } else {
+                    // Lets a parent revisit — or withdraw — the answer they gave at the
+                    // first scan, without burying it in a Settings screen the app lacks.
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showConsentSettings = true
+                        } label: {
+                            Label("AI & Privacy", systemImage: "hand.raised")
+                        }
+                    }
                 }
 
             }
@@ -324,6 +359,31 @@ struct ScanView: View {
                 if !hasObject {
                     sentMessageTrail.removeAll()
                 }
+            }
+            .sheet(isPresented: $scanViewModel.isConsentPromptPresented) {
+                CloudAIConsentView(
+                    mode: .firstRun,
+                    onDecision: applyConsentDecision,
+                    onDismiss: { scanViewModel.isConsentPromptPresented = false }
+                )
+            }
+            .sheet(isPresented: $showConsentSettings) {
+                CloudAIConsentView(
+                    mode: .settings,
+                    onDecision: applyConsentDecision,
+                    onDismiss: { showConsentSettings = false }
+                )
+            }
+            .alert(
+                "Voice input unavailable",
+                isPresented: Binding(
+                    get: { speechUnavailableMessage != nil },
+                    set: { if !$0 { speechUnavailableMessage = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) { speechUnavailableMessage = nil }
+            } message: {
+                Text(speechUnavailableMessage ?? "")
             }
         }
     }

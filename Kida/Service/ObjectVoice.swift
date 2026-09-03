@@ -125,6 +125,14 @@ final class ObjectVoice {
         player?.stop()
         player = nil
 
+        // Reply text is the third thing that leaves the device, so it gates on the same
+        // consent as the vision tier. Without it the object still answers — in the text
+        // bubble only, with no audio request.
+        guard CloudAIConsent.isAllowed else {
+            AIDebugLogger.trace("TTS skipped", "Cloud AI consent not granted")
+            return nil
+        }
+
         let key = apiKey
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty, !key.contains("$("), !body.isEmpty else {
