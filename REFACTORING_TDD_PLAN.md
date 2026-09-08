@@ -1610,6 +1610,22 @@ Test first:
 - Color contrast and text alternative to speech.
 - String extraction and locale-aware ASR/TTS policy before claiming localization.
 
+### Gap J — Separate question safety validation from fact-snippet validation
+
+Priority within gap track: medium.
+
+P6-T05 confirmed that `is_safe_fact_snippet` rejects the safe-looking question `What can it hold?` only because it is shorter than 18 characters. The same phrase can appear as a suggested question, so the retrieval endpoint may reject a question the product itself offered.
+
+Test first:
+
+- Safe short questions, including `What can it hold?`, are accepted.
+- Unsafe short and long questions remain rejected before local or Tavily retrieval.
+- Search-question precedence, whitespace/markup cleanup, and the 160-character limit remain exact.
+- Suggested questions that satisfy product policy round-trip through `/object/retrieve`.
+- Fact-snippet filtering keeps its existing minimum-length and safety rules.
+
+Implementation direction: add a question-specific safety policy and inject it into `QuestionRetrievalService`; do not weaken retrieved-fact sanitation.
+
 ### FINAL-T01 — Reconcile `APP_ARCHITECTURE.md` after the entire plan
 
 This is the mandatory last task of the initiative. It may start only after Phases 0–8 and every accepted known-gap task are complete, deferred with a documented owner/reason, or explicitly removed from scope by the user. It must not run in parallel with implementation, cleanup, testing or another documentation task. Completing the Phase 8 documentation snapshot does not satisfy this task.

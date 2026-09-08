@@ -1,0 +1,1 @@
+"""Kida companion server package."""

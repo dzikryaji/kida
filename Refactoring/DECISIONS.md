@@ -118,3 +118,21 @@ Record decisions that change direction, scope, contracts, persistence, supported
 - Evidence: current-source signed build, install and launch succeeded on Aji’s iPhone 26.6.1; the user confirmed ordinary scan/placement, character transitions, chat/voice, suspended-work removal, persistence/delete, unavailable-provider behavior, and the blank/low-detail `object` fallback. Human checkpoint `56ca018` is verified.
 - Consequence: Phase 5 may execute its expanded AR/presentation tasks strictly in order. Lower-priority known gaps remain deferred.
 - Authorization boundary: this authorizes Phase 5 implementation under TDD, not staging or committing by the executor.
+
+## D-0014 — Accept the Phase 5 checkpoint and authorize Phase 6
+
+- Date: 2026-09-01
+- Status: Accepted
+- Decision: Treat the user's instruction to continue the next phase as Phase 5 review/sign-off after verifying human commit dbf5da0cdc82de67925217e6747813ccfb5ffef0 (refactor: simplify AR and presentation structure). Authorize Phase 6 to begin only at P6-T01.
+- Evidence: the checkpoint is HEAD on current-main; author and committer are Dzikry Aji Santoso; its parent is the verified Phase 4 checkpoint; server, complete iOS, unsigned-build, and user-confirmed physical gates passed; index is empty and exactly one worktree exists. The remaining diff contains only expected post-checkpoint Phase 5 closure records.
+- Consequence: Phase 6 may modularize the Python server strictly through its expanded ordered tasks while preserving all routes, payloads, configuration, launchers, fallbacks, optional-dependency behavior, shared fixtures, and lower-priority gaps.
+- Authorization boundary: this authorizes Phase 6 implementation under TDD, not staging or committing by the executor.
+
+## D-0015 — Close Phase 6 technically while retaining the human checkpoint gate
+
+- Date: 2026-09-08
+- Status: Recorded
+- Decision: Treat P6-T01 through P6-T15 as technically complete after the package/dependency audit, compatibility proof, dead-code review, complete server/coverage/iOS/build gates, architecture update, and phase summary. Do not authorize Phase 7 until the required human-created Phase 6 commit is verified.
+- Evidence: 192 server tests pass with 89% package coverage; API/application and application services have 99–100% coverage; the package graph has zero cycles or direction violations; dependency-light imports, all launchers/CLIs, the complete iOS scheme, unsigned generic-iOS build, warnings, secrets, and repository hygiene gates pass; no confirmed-unused Phase 6 artifact remains.
+- Consequence: Phase 6 is awaiting checkpoint rather than active implementation. The next legal action is human review/commit followed by checkpoint verification. Phase 7 remains locked.
+- Authorization boundary: Codex did not stage or commit. The recommended human commit is `refactor: modularize Python server`.

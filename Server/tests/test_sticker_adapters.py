@@ -89,7 +89,7 @@ def test_adapter_forwards_warmup_and_generation_to_available_backend() -> None:
     assert adapter.warm_up(run_inference=True) is True
     assert adapter.generate(b"fixture") == (b"fixture-png", (12, 8))
     assert observed == {
-        "module": "sticker_service",
+        "module": "kida_server.adapters.sticker_backend",
         "warmup": {"run_inference": True},
     }
 
@@ -128,7 +128,7 @@ def test_server_sticker_endpoint_uses_adapter_payload_and_preserves_source(
 
 
 def test_sticker_service_uses_cache_before_cutout(monkeypatch: pytest.MonkeyPatch) -> None:
-    import sticker_service
+    from kida_server.adapters import sticker_backend
 
     class FakeImage:
         size = (8, 6)
@@ -150,18 +150,18 @@ def test_sticker_service_uses_cache_before_cutout(monkeypatch: pytest.MonkeyPatc
         calls += 1
         raise RuntimeError("stop after cache miss")
 
-    sticker_service._CACHE.clear()
+    sticker_backend._CACHE.clear()
     monkeypatch.setitem(sys.modules, "PIL", SimpleNamespace(Image=FakeImageModule))
-    monkeypatch.setattr(sticker_service, "_cutout_rgba", cutout)
+    monkeypatch.setattr(sticker_backend, "_cutout_rgba", cutout)
 
     with pytest.raises(RuntimeError, match="stop after cache miss"):
-        sticker_service.make_sticker(b"same-image", outline=False)
-    sticker_service._CACHE.put(
-        sticker_service.cache_key(b"same-image", 1024, False, None),
+        sticker_backend.make_sticker(b"same-image", outline=False)
+    sticker_backend._CACHE.put(
+        sticker_backend.cache_key(b"same-image", 1024, False, None),
         (b"cached-png", (7, 5)),
     )
 
-    assert sticker_service.make_sticker(b"same-image", outline=False) == (b"cached-png", (7, 5))
+    assert sticker_backend.make_sticker(b"same-image", outline=False) == (b"cached-png", (7, 5))
     assert calls == 1
 def test_adapter_propagates_generation_failure() -> None:
     def fail(_image: bytes) -> tuple[bytes, tuple[int, int]]:
@@ -182,7 +182,7 @@ def test_server_warmup_disabled_preserves_status(
     monkeypatch.setenv("KIDA_STICKER_WARMUP", "0")
     server.start_sticker_warmup()
 
-    assert server.STICKER_WARMUP_STATUS == {
+    assert server.STICKER_SERVICE.status == {
         "enabled": False,
         "status": "disabled",
         "seconds": None,
@@ -223,8 +223,9 @@ def test_server_warmup_records_ready_unavailable_and_failure(
     monkeypatch.setattr(server.threading, "Thread", ImmediateThread)
     server.start_sticker_warmup()
 
-    assert server.STICKER_WARMUP_STATUS["enabled"] is True
-    assert server.STICKER_WARMUP_STATUS["status"] == expected_status
-    assert server.STICKER_WARMUP_STATUS["error"] == expected_error
-    assert isinstance(server.STICKER_WARMUP_STATUS["seconds"], float)
+    status = server.STICKER_SERVICE.status
+    assert status["enabled"] is True
+    assert status["status"] == expected_status
+    assert status["error"] == expected_error
+    assert isinstance(status["seconds"], float)
  

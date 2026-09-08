@@ -4,7 +4,7 @@
 
 ## 1. Snapshot and source of truth
 
-This guide describes the repository as reconciled on **2026-09-01** on branch **`current-main`**.
+This guide describes the repository as reconciled through the **Phase 6 technical gate on 2026-09-08** on branch **`current-main`**. Phase 6 still awaits its human-created checkpoint commit; the mandatory initiative-final reconciliation remains required after Phases 7–8 and the approved gap work.
 
 - Repository: `/Users/dzikryaji/Documents/code/Swift/Kida`
 - Branch created for this snapshot: `current-main`
@@ -15,7 +15,8 @@ This guide describes the repository as reconciled on **2026-09-01** on branch **
 - Phase 2 checkpoint: `c8c9dce` (`refactor: extract deterministic domain policies`) verified
 - Phase 3 checkpoint: `e2f21a9` (`refactor: split external service adapters`) verified
 - Phase 4 checkpoint: `56ca018` (`refactor: extract scan workflow coordinators`) verified; the signed current source launched on an iPhone 26.6.1 and the user confirmed the complete physical scan/chat/save checklist passed
-- Phase 5 technical gate: current uncommitted source passed server, complete iOS, unsigned-build, and physical-device validation; the required human checkpoint is still pending
+- Phase 5 checkpoint: `dbf5da0` (`refactor: simplify AR and presentation structure`) verified; server, complete iOS, unsigned-build, and physical-device gates passed
+- Phase 6 technical gate: 192 Python tests, 89% package coverage, complete iOS scheme, unsigned generic-iOS build, compatibility launchers, dependency-light imports, repository hygiene, and safe-diagnostic checks passed; human checkpoint pending
 - Xcode used to verify the app: Xcode 26.6, build 17F113
 - Verification: unsigned Debug build for a generic iOS device succeeded with the iPhoneOS 26.5 SDK
 - Important provenance: the initial audit observed pre-existing uncommitted app changes. Before the accepted baseline was created, the user directed that unrelated app changes be restored. Commit `ba775da` adds only this guide and `REFACTORING_TDD_PLAN.md`; its production source tree therefore matches parent `ecd14bc`. Claims originating from the earlier live-tree audit must be reverified against this reproducible baseline during characterization and the mandatory final architecture reconciliation.
@@ -85,8 +86,8 @@ Architecturally, this is a single iOS application target plus an optional, indep
 | Sticker generation | BiRefNet through rembg/ONNX or PyTorch | Optional Mac endpoint, transparent cutout + white outline |
 | Assets | USDZ + asset catalogs | Face parts, accessories, icon, splash, sample images |
 | Build/test | Xcode project, filesystem-synchronized groups, Swift Testing, XCTest/XCUITest | `Kida`, `KidaTests`, and `KidaUITests`; no package manager dependencies |
-| Server | Python 3 standard HTTP server | `ThreadingHTTPServer`; base VLM/RAG server itself is dependency-light |
-| Server tests | pytest + shared JSON fixtures | Pure policy/contract tests and patched ephemeral-loopback API tests |
+| Server | Python 3 package + standard HTTP server | `kida_server` contains API, services, domain, adapters, configuration, composition, and safe diagnostics; `ThreadingHTTPServer` remains the transport |
+| Server tests | pytest, pytest-cov + shared JSON fixtures | 192 pure, adapter, contract, composition, and patched ephemeral-loopback API cases; optional ML/sticker packages are not required |
 
 There are no Swift Package Manager packages, CocoaPods, or Carthage dependencies. The Swift target uses Apple frameworks and direct HTTP calls to external APIs.
 
@@ -192,19 +193,29 @@ Kida/
 └── Assets.xcassets/               App icon, splash and sample assets
 
 Server/
-├── kida_vlm_server.py             HTTP transport, routes and composition root
-├── kida_config.py                Environment/CLI configuration
-├── fact_retrieval.py             Retrieval ports, merge and safety policy
-├── local_fact_store.py           Curated JSON fact adapter
-├── tavily_fact_retriever.py      Optional remote fact adapter and cache
-├── fastvlm_subprocess.py         Prompt/temporary-file/subprocess adapter
-├── heuristic_card_provider.py    Heuristic card and sanitation adapter
-├── mlx_vlm_runner.py             MLX CLI adapter and object-card sanitizer
-├── sticker_adapter.py            Lazy optional-backend boundary
-├── sticker_cache.py              Thread-safe in-memory LRU
-├── sticker_service.py            BiRefNet cutout, outline and crop implementation
+├── kida_vlm_server.py             15-line compatibility alias and executable CLI
+├── mlx_vlm_runner.py              Compatibility MLX CLI and re-exports
+├── kida_config.py, kida_policy.py Compatibility imports for established callers
+├── fact_retrieval.py, local_fact_store.py, tavily_fact_retriever.py
+│                                    Compatibility retrieval imports
+├── fastvlm_subprocess.py, heuristic_card_provider.py
+│                                    Compatibility VLM imports
+├── sticker_adapter.py, sticker_cache.py, sticker_service.py
+│                                    Compatibility sticker imports
+├── kida_server/
+│   ├── app.py                      Concrete composition, startup, CLI compatibility exports
+│   ├── config.py                   Environment and CLI configuration
+│   ├── observability.py            Allowlisted structured stderr diagnostics
+│   ├── api/
+│   │   ├── application.py          Route/auth/schema/service dispatch and error mapping
+│   │   ├── handler.py              Dependency-light HTTP read/write transport only
+│   │   ├── auth.py, routes.py      Pure auth and exact route table
+│   │   └── schemas.py              Pure request decoding and response construction
+│   ├── services/                   Understanding, question retrieval, facts, sticker/warm-up
+│   ├── domain/                     Object-card, personality, risk/safety and retrieval policy
+│   └── adapters/                   VLM, MLX, heuristic, facts, Tavily and sticker implementations
 ├── object_facts.json              Server-side curated facts
-├── tests/                         pytest policy, HTTP and contract characterization
+├── tests/                         pytest unit, boundary, adapter, HTTP and shared-contract suites
 ├── requirements-dev.txt           Test-only pytest/coverage dependencies
 ├── run_*_server.sh                Qwen/FastVLM/SmolVLM launch profiles
 └── requirements-*.txt             Optional ML/sticker dependency sets
@@ -412,7 +423,7 @@ The current iOS `StickerService` only calls the configured Mac `/object/sticker`
 
 ## 14. Mac companion server
 
-`Server/kida_vlm_server.py` uses `ThreadingHTTPServer` and exposes:
+`Server/kida_vlm_server.py` is a 15-line compatibility module alias and CLI. The implementation lives in the `kida_server` package; `kida_server.app` composes a `ThreadingHTTPServer` and exposes:
 
 | Method/path | Authentication | Purpose |
 |---|---|---|
@@ -421,7 +432,9 @@ The current iOS `StickerService` only calls the configured Mac `/object/sticker`
 | `POST /object/retrieve` | same | Question-time local/Tavily facts |
 | `POST /object/sticker` | same | BiRefNet transparent outlined PNG |
 
-The base server can start with the Python standard library. `kida_vlm_server.py` is the transport and composition root: configuration, fact retrieval, Tavily, subprocess VLM, heuristic cards, sticker loading and sticker caching live in focused sibling adapters. Object understanding follows this sequence:
+The base server can start with the Python standard library. Dependency direction is enforced as API → application services → domain, while `app.py` alone selects concrete adapters. The package has no internal dependency cycle and imports no legacy top-level facade. `api/handler.py` only adapts HTTP input/output and emits query-free safe request metadata; auth, route matching, schemas, application dispatch, domain policy, integrations, and startup have distinct owners.
+
+Object understanding follows this sequence:
 
 1. decode the base64 image and detector hint;
 2. `FastVLMSubprocessAdapter` writes temporary image/prompt files and executes `KIDA_FASTVLM_COMMAND` when configured;
@@ -431,9 +444,11 @@ The base server can start with the Python standard library. `kida_vlm_server.py`
 6. optionally merge filtered Tavily results from `TavilyFactRetriever` for safe objects;
 7. return camelCase JSON matching Swift `Codable` models.
 
-`mlx_vlm_runner.py` adapts `mlx_vlm.generate`, resizes/exif-normalizes input, handles CLI-version flag differences, recovers full or partial JSON, sanitizes it, and prints one object card. The default launcher uses `mlx-community/Qwen3-VL-4B-Instruct-3bit`; alternate scripts configure Apple FastVLM or SmolVLM.
+`kida_server.adapters.mlx_runner` adapts `mlx_vlm.generate`, resizes/exif-normalizes input, handles CLI-version flag differences, and prints one object card; dependency-light extraction/sanitation is in `mlx_output`. The top-level `mlx_vlm_runner.py` preserves the executable/import contract. The default launcher uses `mlx-community/Qwen3-VL-4B-Instruct-3bit`; alternate scripts configure Apple FastVLM or SmolVLM.
 
-`StickerAdapter` lazily loads the optional backend so importing the base server never imports PyTorch, rembg or Pillow. `sticker_service.py` auto-selects PyTorch BiRefNet when available, otherwise rembg/ONNX; it downsizes, creates alpha, adds a white dilated outline and tight-crops. `StickerResultCache` owns the thread-safe 64-entry in-memory SHA-256 LRU. Model warm-up runs in a background thread unless disabled.
+`StickerAdapter` lazily loads `kida_server.adapters.sticker_backend`, so importing the base server never imports PyTorch, transformers, rembg, ONNX runtime, Pillow, or MLX. The backend auto-selects PyTorch BiRefNet when available, otherwise rembg/ONNX; it downsizes, creates alpha, adds a white dilated outline and tight-crops. `StickerResultCache` owns the thread-safe 64-entry in-memory SHA-256 LRU. `StickerGenerationService` owns availability mapping, generation metadata, synchronized warm-up state, timing, and background lifecycle; the composition root supplies the actual thread starter.
+
+Operational diagnostics are single-line allowlisted JSON. They may contain controlled event/component/provider names, method, query-free path, status, exception type, and rounded duration. They must never contain request bodies, image/base64 content, headers, tokens, API keys, child questions, model output, remote response bodies, exception messages, or environment-provided model paths. Startup text and the MLX subprocess JSON protocol intentionally remain on stdout.
 
 ## 15. Configuration and secrets
 
@@ -516,7 +531,7 @@ Minimum behavioral acceptance checklist:
 
 These are observations of the current implementation, not hypothetical redesign suggestions:
 
-1. Phase 5 technical work and all automated/physical gates pass, but its human-created checkpoint is still pending; this remains an interim snapshot until that commit is verified.
+1. Phase 5 checkpoint `dbf5da0` and the Phase 6 technical gates pass. Phase 6 still needs a human checkpoint. This guide remains an interim initiative snapshot and must be reconciled again after the final planned phase and approved gap work.
 2. The README says SAM has a Vision fallback, but production `AppDependencies` composes SAM only. `HybridObjectSegmenter` must be wired for that claim to be true.
 3. README/server comments describe on-device sticker fallback, but the current client has remote-only sticker generation.
 4. README describes `AVSpeechSynthesizer` fallback, but current TTS is ElevenLabs or silence.
@@ -524,7 +539,7 @@ These are observations of the current implementation, not hypothetical redesign 
 6. The initial main tab is Collection; confirm whether product intent is to land on Scan.
 7. The app targets both iPhone and iPad while requesting portrait/full-screen behavior; tablet UX and the deprecated `UIRequiresFullScreen` key need review.
 8. Local iOS unit/UI and dependency-light Python gates now exist, but no hosted CI workflow enforces them yet.
-9. The server uses a development-grade threaded standard-library HTTP stack and in-memory caches. It has no durable cache, rate limiting, observability backend or production process manager.
+9. The server uses a development-grade threaded standard-library HTTP stack and in-memory caches. Safe local structured diagnostics now exist, but it has no durable cache, rate limiting, metrics/tracing backend, TLS termination or production process manager.
 10. Direct client-side Gemini and ElevenLabs secrets are unsuitable for a broadly distributed production app.
 11. `INTEGRATION_NOTES.md` still says several AI files are unwired, but the filesystem-synchronized Xcode target now compiles them and `ScanViewModel` calls them.
 12. The duplicate AR factory gap is closed; the remaining 621-line face factory is focused but still large enough to monitor during future changes.
@@ -533,6 +548,7 @@ These are observations of the current implementation, not hypothetical redesign 
 15. Onboarding completion is not persisted, despite the earlier guide/acceptance claim that later launches skip it.
 16. Swift 6 migration is blocked by recorded SAM2 model/helper isolation warnings, Vision `CVPixelBuffer` Sendable/await warnings, and `AIDebugLogger` isolation warnings.
 17. The current heuristic server response uses the grammatically incorrect phrases “a object” and “as a object”; contract fixtures preserve this until a lower-priority gap test approves correction.
+18. Question retrieval reuses fact-snippet safety validation, so safe-looking short questions such as “What can it hold?” are rejected solely for being under 18 characters. Gap J must introduce question-specific validation test-first without weakening fact sanitation.
 
 ## 19. Verification record
 
@@ -540,9 +556,11 @@ At documentation time:
 
 - Xcode discovers three targets (`Kida`, `KidaTests`, `KidaUITests`) and one generated `Kida` scheme.
 - An unsigned Debug build for generic iOS using SDK 26.5 completed with `** BUILD SUCCEEDED **`.
-- The Phase 5 local gate passes 75 Python tests, the expanded Swift unit/contract/presentation suite and two XCUITest journeys in the complete iOS scheme, plus the unsigned generic-iOS build.
-- Final Phase 5 gates emit the carried `UIRequiresFullScreen` deprecation, SAM/Vision/logger concurrency warnings, and non-failing LLDB debugger-store diagnostic. None is suppressed.
+- The Phase 6 local gate passes 192 Python tests with 89% `kida_server` statement coverage; API/application modules are 100% covered and application services are 99–100% covered.
+- The complete iOS scheme, including Swift, shared-contract, and XCUITest targets, exits 0 with parallel testing disabled. The isolated unsigned generic-iOS Debug build also exits 0.
+- Final Phase 6 gates emit only the carried `UIRequiresFullScreen` deprecation, SAM/Vision/logger concurrency warnings, and non-failing LLDB debugger-store diagnostic. None is suppressed.
 - Phase 5 establishes one canonical AR production path, reduces `ScanView` from 711 to 216 lines, moves collection repository construction to `CollectionScene`, and adds deterministic Debug-only UI smoke composition.
+- Phase 6 establishes a 3,257-line Python package with no internal import cycle or package-to-legacy dependency. The HTTP handler is 127 lines, composition is 203 lines, and no package file exceeds 248 lines. Twelve top-level compatibility modules remain intentionally because tests, launchers, commands, or documented imports still exercise them.
 - Repository disk usage was about 300 MB; bundled SAM model content was about 90 MB and AR USDZ models about 36 MB.
 - The structured Python suite collects without Pillow or ML dependencies because Pillow is imported only at the image-processing boundary; follow `TESTING.md` using `Server/requirements-dev.txt`.
 

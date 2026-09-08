@@ -1,10 +1,10 @@
 # Phase 5 Summary — Refactor AR and presentation structure
 
 - Date: 2026-09-01
-- Status: Technical work complete; waiting for the required human checkpoint.
+- Status: Complete; human checkpoint and physical-device checklist verified.
 - Completed tasks: P5-T01 through P5-T10 technical gates, strictly sequential.
 - Starting checkpoint: `56ca018f2917aff3536292ef73da911b453a94c3` (`refactor: extract scan workflow coordinators`).
-- Human-created Phase 5 checkpoint: Pending.
+- Human-created Phase 5 checkpoint: `dbf5da0cdc82de67925217e6747813ccfb5ffef0` (`refactor: simplify AR and presentation structure`), verified.
 
 ## Delivered architecture
 

@@ -2,9 +2,9 @@
 
 ## Phase status
 
-- Status: Active
+- Status: Complete
 - Goal: make SwiftUI and RealityKit ownership obvious, establish one canonical face/bubble production path, and make feature views primarily compose named components without changing visible behavior.
-- Active task: P5-T10 only.
+- Active task: None; all Phase 5 tasks and the human checkpoint are complete.
 - Previous-phase gate: Phase 4 complete; human checkpoint `56ca018` and physical-device checklist verified.
 - Execution: every task runs in listed order. No task, phase, agent, worktree, or repository implementation stream may run in parallel.
 
@@ -136,7 +136,7 @@
 
 ### P5-T10 — Audit, validate, summarize, and request checkpoint
 
-- Status: Technical Complete; Awaiting Human Checkpoint
+- Status: Complete
 - [x] Audit canonical ownership, view/workflow state direction, file sizes, imports, repository construction, accessibility, references, target membership, and newly unused artifacts.
 - [x] Require two evidence forms for every removed/retained alternate artifact.
 - [x] Run complete server, Swift unit/UI, unsigned build, repository, warning, and launcher gates.
@@ -158,7 +158,7 @@
 - [x] No confirmed-unused Phase 5 addition or superseded alternate artifact remains.
 - [x] Physical-device AR/presentation evidence is recorded or explicitly blocked for user action.
 - [x] Full gates, summary, gap review, architecture review, and Phase 6 recommendations complete.
-- [ ] At least one human-created Phase 5 commit verified.
+- [x] At least one human-created Phase 5 commit verified: `dbf5da0`.
 
 ## Commit policy
 
