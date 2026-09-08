@@ -1,16 +1,16 @@
 # Phase 6 Summary — Modularize the Python server
 
 - Date: 2026-09-08
-- Status: Technical work complete; awaiting the required human-created Phase 6 checkpoint.
+- Status: Complete; technical gate and human-created checkpoint verified.
 - Completed tasks: P6-T01 through P6-T15, strictly sequential.
 - Starting checkpoint: `dbf5da0cdc82de67925217e6747813ccfb5ffef0` (`refactor: simplify AR and presentation structure`).
-- Human-created Phase 6 checkpoint: Pending.
+- Human-created Phase 6 checkpoint: `9c0cde96b9ab21e1c6b29eefdef621593e3204f7` (`refactor: modularize Python server`), verified.
 
 ## Outcome
 
 The Python companion server is now a cohesive `kida_server` package with explicit API, application-service, domain/configuration, adapter, observability, and composition ownership. The established top-level Python modules remain thin compatibility facades or executable entry points. No endpoint, status, JSON field, public error, authentication rule, configuration name/default/precedence, provider order, fallback, cache/warm-up behavior, optional dependency, CLI flag, or launcher command was intentionally changed.
 
-The Phase 6 technical exit gate passes. Phase 7 remains locked until a human creates and Codex verifies the recommended checkpoint.
+The Phase 6 technical exit gate and human checkpoint pass. Phase 7 is authorized to begin strictly at P7-T01.
 
 ## Baseline and final state
 
@@ -47,7 +47,7 @@ The Phase 6 technical exit gate passes. Phase 7 remains locked until a human cre
 
 ## Human-created commits
 
-No Phase 6 commit exists yet. Codex did not stage or commit. The required checkpoint remains the only blocker before Phase 7 preparation.
+Human checkpoint `9c0cde9` is authored and committed by Dzikry Aji Santoso, has parent `dbf5da0`, and matches the recommended 67-file Phase 6 scope. Codex did not stage or commit it.
 
 ## Sequential execution audit
 

@@ -19,7 +19,7 @@ final class ConversationCoordinator {
         isResponding = true
         defer { isResponding = false }
         let priorHistory = history
-        history.append(ChatMessage(role: .child, text: message, emotion: nil))
+        history.append(ChatMessage(role: .child, text: message))
         AIDebugLogger.trace("Chat history before response", """
         priorMessages=\(priorHistory.count)
         totalAfterChild=\(history.count)
@@ -36,8 +36,6 @@ final class ConversationCoordinator {
         history.append(ChatMessage(
             role: .object,
             text: response.text,
-            emotion: response.emotion,
-            grounded: response.grounded,
             usedFacts: response.usedFacts ?? []
         ))
         AIDebugLogger.trace("Chat history after response", """

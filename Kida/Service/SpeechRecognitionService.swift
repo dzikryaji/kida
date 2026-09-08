@@ -25,7 +25,6 @@ enum SpeechRecognitionServiceError: LocalizedError {
 }
 
 final class SpeechRecognitionService: @unchecked Sendable {
-    private let locale: Locale
     private let recognizer: SFSpeechRecognizer?
     private let requiresOnDeviceRecognition: Bool
     private let audioEngine = AVAudioEngine()
@@ -38,15 +37,10 @@ final class SpeechRecognitionService: @unchecked Sendable {
     private var hasInputTap = false
     private var didFinish = false
 
-    var isListening: Bool {
-        audioEngine.isRunning
-    }
-
     init(
         locale: Locale = Locale(identifier: "en-US"),
         requiresOnDeviceRecognition: Bool = false
     ) {
-        self.locale = locale
         recognizer = SFSpeechRecognizer(locale: locale)
         self.requiresOnDeviceRecognition = requiresOnDeviceRecognition
     }

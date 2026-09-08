@@ -102,8 +102,6 @@ struct ProviderSeamTests {
             label: "cup",
             confidence: 0.8,
             capturedImage: nil,
-            boundingBox: nil,
-            segmentation: nil,
             alternatives: [],
             visualContext: nil
         )

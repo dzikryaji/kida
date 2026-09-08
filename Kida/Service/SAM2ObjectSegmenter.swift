@@ -327,9 +327,6 @@ private actor SAM2Runtime {
         return ObjectSegmentation(
             boundingBox: normalized.boundingBox,
             centroid: normalized.centroid,
-            areaFraction: Float(stats.count) / Float(max(width * height, 1)),
-            selectedInstanceIndex: bestMaskIndex,
-            instanceCount: min(masks.shape[1].intValue, 3),
             maskPreviewImage: includePreview
                 ? makeMaskPreviewImage(
                     selectedPixels: selectedPixels,

@@ -4,7 +4,6 @@ import RealityKit
 @MainActor
 protocol CharacterFaceBuilding: AnyObject {
     func makeBaseFace() async throws -> Entity
-    func preloadBaseFace() async
     func makeFace(personality: CharacterFaceFactory.Personality) async throws -> Entity
     func setExpression(
         _ expression: CharacterFaceFactory.Expression,

@@ -138,9 +138,6 @@ final class VisionObjectSegmenter: ObjectSegmenting, @unchecked Sendable {
                 segmentation: ObjectSegmentation(
                     boundingBox: normalized.boundingBox,
                     centroid: normalized.centroid,
-                    areaFraction: Float(stats.count) / Float(max(width * height, 1)),
-                    selectedInstanceIndex: label,
-                    instanceCount: instanceLabels.count,
                     maskPreviewImage: nil
                 ),
                 score: score(

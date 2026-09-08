@@ -136,3 +136,21 @@ Record decisions that change direction, scope, contracts, persistence, supported
 - Evidence: 192 server tests pass with 89% package coverage; API/application and application services have 99–100% coverage; the package graph has zero cycles or direction violations; dependency-light imports, all launchers/CLIs, the complete iOS scheme, unsigned generic-iOS build, warnings, secrets, and repository hygiene gates pass; no confirmed-unused Phase 6 artifact remains.
 - Consequence: Phase 6 is awaiting checkpoint rather than active implementation. The next legal action is human review/commit followed by checkpoint verification. Phase 7 remains locked.
 - Authorization boundary: Codex did not stage or commit. The recommended human commit is `refactor: modularize Python server`.
+
+## D-0016 — Accept Phase 6 checkpoint and authorize Phase 7
+
+- Date: 2026-09-08
+- Status: Accepted
+- Decision: Treat the user's instruction to continue to the next phase as Phase 6 review/sign-off after verifying human commit `9c0cde96b9ab21e1c6b29eefdef621593e3204f7` (`refactor: modularize Python server`). Authorize Phase 7 to begin only at P7-T01.
+- Evidence: checkpoint is HEAD on `current-main`; author and committer are Dzikry Aji Santoso; parent is verified Phase 5 checkpoint `dbf5da0`; its 67-file scope matches the recommended Phase 6 package, compatibility, test, and documentation boundary; tree/index are clean; exactly one worktree exists.
+- Consequence: Phase 6 is Complete. Phase 7 may inventory and remove only evidence-confirmed dead code/resources/configuration/scripts/dependencies through ordered, test-backed batches. Known product-gap implementation remains lower priority.
+- Authorization boundary: this authorizes Phase 7 execution under TDD and the two-source deletion rule, not staging or committing by Codex.
+
+## D-0017 — Close Phase 7 technically while retaining the human checkpoint gate
+
+- Date: 2026-09-08
+- Status: Recorded
+- Decision: Treat P7-T01 through P7-T12 as technically complete after two-source cleanup, analyzer reconciliation, complete server/iOS/build/resource/repository gates, and architecture/summary updates. Do not authorize Phase 8 until the human-created Phase 7 commit is verified.
+- Evidence: Ruff and 80%-confidence Vulture are empty; Periphery fell from 56 to 18 fully classified false-positive/deferred rows; 192 server tests with 87% branch coverage, 145 Swift tests, two UI tests, and unsigned Debug/Release builds pass; zero confirmed-unused item remains.
+- Consequence: Phase 7 awaits human review and the recommended `refactor: remove confirmed unused code and resources` checkpoint. Phase 8 remains locked. Known gaps retain lower priority and their explicit owners.
+- Authorization boundary: Codex did not stage or commit. Temporary recoverable copies of removed local/binary artifacts are not durable backups.

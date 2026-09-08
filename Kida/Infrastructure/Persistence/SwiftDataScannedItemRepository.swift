@@ -26,17 +26,6 @@ final class SwiftDataScannedItemRepository: ScannedItemStoring {
         return try modelContext.fetch(descriptor)
     }
 
-    func fetch(matching query: String) throws -> [ScannedItem] {
-        let items = try fetchAll()
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return items }
-
-        return items.filter {
-            $0.objectName.localizedStandardContains(trimmed)
-                || $0.itemDescription.localizedStandardContains(trimmed)
-        }
-    }
-
     func imageData(for item: ScannedItem) -> Data? {
         imageRepository.load(item.imagePath)
     }
@@ -68,32 +57,6 @@ final class SwiftDataScannedItemRepository: ScannedItemStoring {
         return newItem
     }
 
-    func update(
-        _ item: ScannedItem,
-        newImageData: Data? = nil,
-        newImageSegmentedData: Data? = nil,
-        itemDescription: String? = nil,
-        objectName: String? = nil,
-        date: Date? = nil
-    ) throws {
-        if let newImageData {
-            item.imagePath = imageRepository.replace(oldFilename: item.imagePath, with: newImageData)
-        }
-
-        if let newImageSegmentedData {
-            item.imageSegmentedPath = imageRepository.replace(
-                oldFilename: item.imageSegmentedPath,
-                with: newImageSegmentedData
-            )
-        }
-
-        if let itemDescription { item.itemDescription = itemDescription }
-        if let objectName { item.objectName = objectName }
-        if let date { item.date = date }
-
-        try modelContext.save()
-    }
-
     func delete(_ item: ScannedItem) throws {
         imageRepository.delete(item.imagePath)
         imageRepository.delete(item.imageSegmentedPath)
@@ -101,13 +64,4 @@ final class SwiftDataScannedItemRepository: ScannedItemStoring {
         try modelContext.save()
     }
 
-    func delete(_ items: [ScannedItem]) throws {
-        for item in items {
-            imageRepository.delete(item.imagePath)
-            imageRepository.delete(item.imageSegmentedPath)
-            modelContext.delete(item)
-        }
-
-        try modelContext.save()
-    }
 }

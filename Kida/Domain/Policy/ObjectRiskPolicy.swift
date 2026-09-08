@@ -25,10 +25,6 @@ enum ObjectRiskPolicy {
         return .none
     }
 
-    static func isHighRisk(label: String, suggested: ObjectRiskLevel? = nil, evidence: [String] = []) -> Bool {
-        resolve(suggested: suggested, label: label, evidence: evidence) == .high
-    }
-
     private static func contains(_ text: String, _ terms: [String]) -> Bool {
         let words = Set(text.split { !$0.isLetter && !$0.isNumber }.map(String.init))
         return terms.contains { rawTerm in

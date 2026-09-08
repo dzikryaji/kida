@@ -103,46 +103,10 @@ enum PersonalityMapper {
         PersonalityPolicy.fallbackPersonality(for: label)
     }
 
-    /// Strong taxonomy hits override the VLM when it lazily returns `.cool`.
-    /// Unknown/ambiguous labels still let the VLM suggestion win.
-    static func explicitMapFromLabel(_ label: String) -> PersonalityKind? {
-        PersonalityPolicy.explicitPersonality(for: label)
-    }
-
     static func resolvedRiskLevel(suggested: ObjectRiskLevel?, label: String, evidence: [String] = []) -> ObjectRiskLevel {
         ObjectRiskPolicy.resolve(suggested: suggested, label: label, evidence: evidence)
     }
 
-    static func isHighRisk(
-        label: String,
-        suggested: ObjectRiskLevel? = nil,
-        evidence: [String] = []
-    ) -> Bool {
-        ObjectRiskPolicy.isHighRisk(label: label, suggested: suggested, evidence: evidence)
-    }
-
-
-    #if DEBUG
-    /// ponytail: one runnable check for the mapper. Call from a test or SwiftUI preview.
-    static func _selfCheck() {
-        assert(resolve(suggested: .caregiver, label: "medicine bottle", riskLevel: .high) == .cautious, "high risk must override")
-        assert(resolve(suggested: nil, label: "kitchen knife", riskLevel: .high) == .cautious)
-        assert(resolvedRiskLevel(suggested: nil, label: "fork") == .contextual)
-        assert(resolve(suggested: .fancy, label: "fork", riskLevel: .contextual) == .fancy)
-        assert(resolvedRiskLevel(suggested: nil, label: "charging cable") == .contextual)
-        assert(resolve(suggested: .fancy, label: "cable organizer", riskLevel: .contextual) == .fancy)
-        assert(resolvedRiskLevel(suggested: .high, label: "candle", evidence: ["A visible flame is burning."]) == .high)
-        assert(resolvedRiskLevel(suggested: .high, label: "candle", evidence: ["Candles can burn things."]) == .contextual)
-        assert(resolvedRiskLevel(suggested: .high, label: "toy gun") == .contextual)
-        assert(resolvedRiskLevel(suggested: nil, label: "safety scissors") == .contextual)
-        assert(resolve(suggested: nil, label: "skateboard", riskLevel: .none) == .cool)
-        assert(resolve(suggested: nil, label: "teddy bear", riskLevel: .none) == .caregiver)
-        assert(resolve(suggested: nil, label: "wine glass", riskLevel: .none) == .fancy)
-        assert(resolve(suggested: nil, label: "wallet", riskLevel: .none) == .boss)
-        assert(resolve(suggested: .cool, label: "laptop", riskLevel: .none) == .boss, "strong taxonomy beats lazy VLM")
-        assert(resolve(suggested: .boss, label: "banana", riskLevel: .none) == .boss, "VLM pick honored when safe")
-    }
-    #endif
 }
 
 extension ObjectIntelligenceCard {

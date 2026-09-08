@@ -31,8 +31,6 @@ struct ObjectFactStoreTests {
             label: label,
             confidence: confidence,
             capturedImage: nil,
-            boundingBox: nil,
-            segmentation: nil,
             alternatives: [],
             visualContext: nil
         )

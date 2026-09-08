@@ -30,9 +30,6 @@ struct ScanViewModelOrchestrationTests {
         let segmentation = ObjectSegmentation(
             boundingBox: CGRect(x: 0.1, y: 0.2, width: 0.4, height: 0.5),
             centroid: CGPoint(x: 0.25, y: 0.75),
-            areaFraction: 0.2,
-            selectedInstanceIndex: 1,
-            instanceCount: 1,
             maskPreviewImage: nil
         )
         let segmenter = FakeSegmenter(result: segmentation)

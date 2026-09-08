@@ -1,18 +1,18 @@
 # Refactoring execution state
 
 - Initiative status: Active
-- Active phase: Phase 6
-- Phase status: Awaiting human checkpoint
+- Active phase: Phase 7
+- Phase status: Technical work complete; awaiting human checkpoint
 - Active task: None
-- Task status: P6-T15 technical work complete
-- Blocked on: Required human-created Phase 6 checkpoint and verification before Phase 7
+- Task status: Awaiting human review/commit
+- Blocked on: None
 - Authoritative branch/worktree: `current-main` at `/Users/dzikryaji/Documents/code/Swift/Kida`
-- Last completed phase: Phase 5
-- Last completed task: P6-T15
-- Last verified Git SHA: `dbf5da0cdc82de67925217e6747813ccfb5ffef0`
-- Previous-phase checkpoint: `dbf5da0cdc82de67925217e6747813ccfb5ffef0` (`refactor: simplify AR and presentation structure`)
+- Last completed phase: Phase 6
+- Last completed task: P7-T12
+- Last verified Git SHA: `9c0cde96b9ab21e1c6b29eefdef621593e3204f7`
+- Previous-phase checkpoint: `9c0cde96b9ab21e1c6b29eefdef621593e3204f7` (`refactor: modularize Python server`)
 - Human-created commits in active phase: None
-- Required commit checkpoint: Awaiting user commit `refactor: modularize Python server`
+- Required commit checkpoint: Pending human review and commit `refactor: remove confirmed unused code and resources`
 - Last updated by/date: Codex / 2026-09-08
 
 ## Lock invariant

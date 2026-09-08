@@ -79,8 +79,6 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     let id = UUID()
     var role: Role
     var text: String
-    var emotion: Emotion?
-    var grounded: Bool? = nil
     var usedFacts: [String] = []
     var createdAt = Date()
 }

@@ -20,20 +20,6 @@
 	<string>1</string>
 	<key>ElevenLabsAPIKey</key>
 	<string>$(ELEVENLABS_API_KEY)</string>
-	<key>ElevenLabsCalmVoiceID</key>
-	<string>$(ELEVENLABS_CALM_VOICE_ID)</string>
-	<key>ElevenLabsCheerfulVoiceID</key>
-	<string>$(ELEVENLABS_CHEERFUL_VOICE_ID)</string>
-	<key>ElevenLabsEnergeticVoiceID</key>
-	<string>$(ELEVENLABS_ENERGETIC_VOICE_ID)</string>
-	<key>ElevenLabsGentleVoiceID</key>
-	<string>$(ELEVENLABS_GENTLE_VOICE_ID)</string>
-	<key>ElevenLabsModelID</key>
-	<string>$(ELEVENLABS_MODEL_ID)</string>
-	<key>ElevenLabsVoiceID</key>
-	<string>$(ELEVENLABS_VOICE_ID)</string>
-	<key>ElevenLabsWiseVoiceID</key>
-	<string>$(ELEVENLABS_WISE_VOICE_ID)</string>
 	<key>GeminiAPIKey</key>
 	<string>$(GEMINI_API_KEY)</string>
 	<key>GeminiModelID</key>

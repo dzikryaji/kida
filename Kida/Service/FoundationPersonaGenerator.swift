@@ -39,7 +39,7 @@ final class FoundationPersonaGenerator: PersonaGenerating {
         }
 
         guard groundedChatService.isAvailable else {
-            let fallback = Self.notSureDeflection(for: persona)
+            let fallback = Self.notSureDeflection()
             AIDebugLogger.json("Swift fallback chat response", fallback)
             return fallback
         }
@@ -54,7 +54,7 @@ final class FoundationPersonaGenerator: PersonaGenerating {
             return response
         } catch {
             AIDebugLogger.trace("Grounded chat service fallback", String(describing: error))
-            let fallback = Self.notSureDeflection(for: persona)
+            let fallback = Self.notSureDeflection()
             AIDebugLogger.json("Swift fallback chat response", fallback)
             return fallback
         }
@@ -178,7 +178,7 @@ final class FoundationPersonaGenerator: PersonaGenerating {
         )
     }
 
-    private static func notSureDeflection(for persona: ObjectPersona) -> ChatResponse {
+    private static func notSureDeflection() -> ChatResponse {
         ConversationSafetyPolicy.notSureResponse()
     }
 

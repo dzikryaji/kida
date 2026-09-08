@@ -64,14 +64,8 @@ private final class CollectionPresentationStore: ScannedItemStoring {
         sortRequests.append(sortByDateDescending)
         return items
     }
-    func fetch(matching query: String) throws -> [ScannedItem] { items }
     func imageData(for item: ScannedItem) -> Data? { rawData }
     func segmentedImageData(for item: ScannedItem) -> Data? { stickerData }
     func add(imageData: Data?, imageSegmentedData: Data?, itemDescription: String, objectName: String, date: Date) throws -> ScannedItem { ScannedItem() }
-    func update(_ item: ScannedItem, newImageData: Data?, newImageSegmentedData: Data?, itemDescription: String?, objectName: String?, date: Date?) throws {}
     func delete(_ item: ScannedItem) throws { deletedIDs.append(item.id); items.removeAll { $0.id == item.id } }
-    func delete(_ items: [ScannedItem]) throws {
-        items.forEach { deletedIDs.append($0.id) }
-        self.items.removeAll { item in items.contains { $0.id == item.id } }
-    }
 }

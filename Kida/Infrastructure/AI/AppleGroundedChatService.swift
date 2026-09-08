@@ -363,7 +363,7 @@ final class AppleGroundedChatService: GroundedChatServing {
             rate: clamped(element(at: 0, in: numbers), minimum: 0.30, maximum: 0.50, fallback: 0.42),
             pitch: clamped(element(at: 1, in: numbers), minimum: 0.85, maximum: 1.20, fallback: 1.08),
             volume: clamped(element(at: 2, in: numbers), minimum: 0.70, maximum: 1.00, fallback: 1.0),
-            mouthAnimationMode: recoveredMouthMode(from: lines),
+            mouthAnimationMode: recoveredMouthMode(),
             grounded: true,
             usedFacts: Array(usedFacts.prefix(4))
         )
@@ -476,7 +476,7 @@ final class AppleGroundedChatService: GroundedChatServing {
         return "happy"
     }
 
-    private static func recoveredMouthMode(from lines: [String]) -> String {
+    private static func recoveredMouthMode() -> String {
         "talkingLoop"
     }
 

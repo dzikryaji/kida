@@ -6,7 +6,7 @@ import Testing
 @Suite("Persistence adapters")
 @MainActor
 struct PersistenceAdapterTests {
-    @Test("SwiftData preserves the ScannedItem schema, round trip, sort, search, and update behavior")
+    @Test("SwiftData preserves the live ScannedItem schema, round trip, and sort behavior")
     func swiftDataRoundTrip() throws {
         let (container, context) = try makePersistence()
         let directory = try makeTemporaryDirectory()
@@ -35,32 +35,17 @@ struct PersistenceAdapterTests {
 
         let descending = try repository.fetchAll(sortByDateDescending: true)
         let ascending = try repository.fetchAll(sortByDateDescending: false)
-        let nameMatch = try repository.fetch(matching: "  mug  ")
-        let descriptionMatch = try repository.fetch(matching: "DRINK")
-        let emptyQuery = try repository.fetch(matching: "   ")
         #expect(descending.map(\.id) == [newer.id, older.id])
         #expect(ascending.map(\.id) == [older.id, newer.id])
-        #expect(nameMatch.map(\.id) == [older.id])
-        #expect(descriptionMatch.map(\.id) == [older.id])
-        #expect(emptyQuery.count == 2)
-
-        try repository.update(
-            older,
-            newImageData: nil,
-            newImageSegmentedData: nil,
-            itemDescription: "Updated description",
-            objectName: "Cup",
-            date: newerDate.addingTimeInterval(1)
-        )
 
         let verificationContext = ModelContext(container)
         let persisted = try verificationContext.fetch(FetchDescriptor<ScannedItem>())
-        let updated = try #require(persisted.first { $0.id == older.id })
-        #expect(updated.objectName == "Cup")
-        #expect(updated.itemDescription == "Updated description")
-        #expect(updated.date == newerDate.addingTimeInterval(1))
-        #expect(updated.imagePath == nil)
-        #expect(updated.imageSegmentedPath == nil)
+        let roundTripped = try #require(persisted.first { $0.id == older.id })
+        #expect(roundTripped.objectName == "Mug")
+        #expect(roundTripped.itemDescription == "Ceramic drink holder")
+        #expect(roundTripped.date == olderDate)
+        #expect(roundTripped.imagePath == nil)
+        #expect(roundTripped.imageSegmentedPath == nil)
     }
 
     @Test("File images retain filename-only PNG, JPEG, and fallback extensions")
@@ -83,18 +68,11 @@ struct PersistenceAdapterTests {
         #expect(repository.load(pngName) == png)
         #expect(repository.load("missing.png") == nil)
 
-        #expect(repository.replace(oldFilename: pngName, with: nil) == pngName)
-        #expect(repository.load(pngName) == png)
-        let replacement = try #require(repository.replace(oldFilename: pngName, with: jpeg))
-        #expect(replacement != pngName)
-        #expect(repository.load(pngName) == nil)
-        #expect(repository.load(replacement) == jpeg)
-
         repository.delete(jpegName)
         #expect(repository.load(jpegName) == nil)
     }
 
-    @Test("SwiftData deletion removes associated image files for one item and batches")
+    @Test("SwiftData deletion removes associated image files")
     func deleteSemantics() throws {
         let (_, context) = try makePersistence()
         let directory = try makeTemporaryDirectory()
@@ -109,36 +87,14 @@ struct PersistenceAdapterTests {
             objectName: "one",
             date: .now
         )
-        let second = try repository.add(
-            imageData: Data([0x01]),
-            imageSegmentedData: nil,
-            itemDescription: "second",
-            objectName: "two",
-            date: .now
-        )
-        let third = try repository.add(
-            imageData: nil,
-            imageSegmentedData: Data([0x02]),
-            itemDescription: "third",
-            objectName: "three",
-            date: .now
-        )
         let firstImage = first.imagePath
         let firstSegment = first.imageSegmentedPath
-        let secondImage = second.imagePath
-        let thirdSegment = third.imageSegmentedPath
 
         try repository.delete(first)
         #expect(images.load(firstImage) == nil)
         #expect(images.load(firstSegment) == nil)
         let afterSingleDelete = try repository.fetchAll(sortByDateDescending: true)
-        #expect(afterSingleDelete.count == 2)
-
-        try repository.delete([second, third])
-        #expect(images.load(secondImage) == nil)
-        #expect(images.load(thirdSegment) == nil)
-        let afterBatchDelete = try repository.fetchAll(sortByDateDescending: true)
-        #expect(afterBatchDelete.isEmpty)
+        #expect(afterSingleDelete.isEmpty)
     }
 
     @Test("An unavailable image directory preserves the historical nil failure contract")

@@ -461,3 +461,12 @@ No compatibility surface was removed. Every retained group has two independent e
 - Authorization boundary: Codex did not stage or commit. Phase 7 remains locked until the human checkpoint is created and verified.
 
 P6-T15 technical work passed. Await the human Phase 6 checkpoint; do not start Phase 7 yet.
+
+## Phase 6 human checkpoint verification
+
+- Date: 2026-09-08.
+- Checkpoint: `9c0cde96b9ab21e1c6b29eefdef621593e3204f7`, subject `refactor: modularize Python server`.
+- Provenance: authored and committed by Dzikry Aji Santoso; parent is Phase 5 checkpoint `dbf5da0cdc82de67925217e6747813ccfb5ffef0`.
+- Scope: 67 files and the expected Phase 6 package, compatibility facades, tests, architecture/plan updates, and phase records.
+- Gate: branch `current-main`; clean tree/index before Phase 7 records; exactly one worktree.
+- Authorization: user's instruction to continue to the next phase accepts Phase 6 sign-off. Phase 7 may begin only at P7-T01. Codex did not create, stage, amend, or commit the checkpoint.

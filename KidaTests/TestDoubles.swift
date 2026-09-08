@@ -149,7 +149,6 @@ final class FakeScannedItemStore: ScannedItemStoring {
     var addedSegmentedData: Data?
 
     func fetchAll(sortByDateDescending: Bool) throws -> [ScannedItem] { items }
-    func fetch(matching query: String) throws -> [ScannedItem] { items }
     func imageData(for item: ScannedItem) -> Data? { nil }
     func segmentedImageData(for item: ScannedItem) -> Data? { nil }
 
@@ -168,20 +167,7 @@ final class FakeScannedItemStore: ScannedItemStoring {
         return item
     }
 
-    func update(
-        _ item: ScannedItem,
-        newImageData: Data?,
-        newImageSegmentedData: Data?,
-        itemDescription: String?,
-        objectName: String?,
-        date: Date?
-    ) throws {}
-
     func delete(_ item: ScannedItem) throws { items.removeAll { $0.id == item.id } }
-    func delete(_ items: [ScannedItem]) throws {
-        let ids = Set(items.map(\.id))
-        self.items.removeAll { ids.contains($0.id) }
-    }
 }
 
 struct ImmediateScanClock: ScanClock {

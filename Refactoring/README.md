@@ -7,12 +7,12 @@ This directory records execution of `REFACTORING_TDD_PLAN.md`. The plan remains 
 - Authoritative branch: `current-main`
 - Execution state: [STATE.md](STATE.md)
 - Cross-phase decisions: [DECISIONS.md](DECISIONS.md)
-- Active phase tasks: [phase-06/TASKS.md](phase-06/TASKS.md)
-- Active phase evidence: [phase-06/EVIDENCE.md](phase-06/EVIDENCE.md)
-- Latest technical phase summary: [phase-06/SUMMARY.md](phase-06/SUMMARY.md)
+- Active phase tasks: [phase-07/TASKS.md](phase-07/TASKS.md)
+- Active phase evidence: [phase-07/EVIDENCE.md](phase-07/EVIDENCE.md)
+- Latest technical phase summary: [phase-07/SUMMARY.md](phase-07/SUMMARY.md)
 - Phase 0 read-only inventory: [phase-00/INVENTORY.md](phase-00/INVENTORY.md)
-- Last checkpoint-complete phase summary: [phase-05/SUMMARY.md](phase-05/SUMMARY.md)
-- Phase 5 checkpoint `dbf5da0` and physical-device checklist are verified. Phase 6 technical work is complete and awaits the human checkpoint `refactor: modularize Python server`; Phase 7 remains locked.
+- Last checkpoint-complete phase summary: [phase-06/SUMMARY.md](phase-06/SUMMARY.md)
+- Phase 6 checkpoint `9c0cde9` is verified. Phase 7 technical work is complete through P7-T12 and awaits the human checkpoint; Phase 8 remains locked.
 
 ## Execution rules
 

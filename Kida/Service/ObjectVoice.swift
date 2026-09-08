@@ -29,25 +29,6 @@ final class ObjectVoice {
         )
     }
 
-    func prepareSpeech(_ text: String, emotion: Emotion, objectLabel: String) async -> PreparedSpeech? {
-        await prepareSpeech(
-            text,
-            voiceIdentityEmotion: emotion,
-            voiceGender: VoiceGender.stableDefault(for: objectLabel),
-            voiceFamily: .bright
-        )
-    }
-
-    @discardableResult
-    func speak(_ text: String, emotion: Emotion, persona: ObjectPersona) async -> Bool {
-        play(await prepareSpeech(text, emotion: emotion, persona: persona))
-    }
-
-    @discardableResult
-    func speak(_ text: String, emotion: Emotion, objectLabel: String) async -> Bool {
-        play(await prepareSpeech(text, emotion: emotion, objectLabel: objectLabel))
-    }
-
     @discardableResult
     func play(_ preparedSpeech: PreparedSpeech?) -> Bool {
         guard let preparedSpeech else {

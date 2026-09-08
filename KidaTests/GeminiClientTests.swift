@@ -142,8 +142,6 @@ struct GeminiClientTests {
             label: "coffee mug",
             confidence: 0.8,
             capturedImage: includeImage ? CapturedImagePayload(image: image) : nil,
-            boundingBox: nil,
-            segmentation: nil,
             alternatives: ["cup"],
             visualContext: "on a table"
         )

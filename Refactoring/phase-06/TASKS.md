@@ -2,9 +2,9 @@
 
 ## Phase status
 
-- Status: Awaiting human checkpoint
+- Status: Complete
 - Goal: turn the Python companion server into a package with explicit API, application-service, domain/configuration, adapter, and composition responsibilities while preserving every CLI, launcher, environment variable, endpoint, payload, fallback, and optional-dependency behavior.
-- Active task: None; P6-T15 technical work is complete and the required human checkpoint is pending.
+- Active task: None; human checkpoint `9c0cde9` verified and Phase 7 authorized.
 - Previous-phase gate: Phase 5 checkpoint `dbf5da0`, automated gates, architecture reconciliation, and physical-device checklist verified.
 - Execution: every task runs in listed order. No task, phase, agent, worktree, or repository implementation stream may run in parallel.
 
@@ -202,7 +202,7 @@
 - [x] Safe diagnostics expose no tokens, base64, images, child content, or secrets.
 - [x] No confirmed-unused Phase 6 addition, wrapper, import, file, configuration, or artifact remains.
 - [x] Server, shared contract, iOS regression, unsigned build, launcher, import, repository, summary, gap, and architecture gates pass.
-- [ ] At least one human-created Phase 6 commit verified.
+- [x] At least one human-created Phase 6 commit verified.
 
 ## Commit policy
 

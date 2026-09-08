@@ -40,8 +40,6 @@ final class ScanPersonaCoordinator {
             label: "object",
             confidence: 0.5,
             capturedImage: image,
-            boundingBox: nil,
-            segmentation: nil,
             alternatives: [],
             visualContext: nil
         )

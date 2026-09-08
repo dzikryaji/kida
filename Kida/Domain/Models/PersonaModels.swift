@@ -28,15 +28,6 @@ enum VoiceFamily: String, Codable, CaseIterable, Sendable {
     case careful
 }
 
-enum MouthShape: String, Codable, Sendable {
-    case closed
-    case smallOpen
-    case open
-    case wideOpen
-    case smile
-    case oShape
-}
-
 enum MouthAnimationMode: String, Codable, Sendable {
     case idle
     case talkingLoop
@@ -51,8 +42,6 @@ struct VoiceProfile: Codable, Equatable, Sendable {
     var volume: Float
 
     static let cheerful = VoiceProfile(voiceIdentifier: nil, rate: 0.42, pitch: 1.08, volume: 1.0)
-    static let thoughtful = VoiceProfile(voiceIdentifier: nil, rate: 0.38, pitch: 1.0, volume: 1.0)
-    static let excited = VoiceProfile(voiceIdentifier: nil, rate: 0.45, pitch: 1.12, volume: 1.0)
 }
 
 struct ObjectPersona: Identifiable, Codable, Sendable {
@@ -154,4 +143,3 @@ struct ObjectPersona: Identifiable, Codable, Sendable {
         try container.encodeIfPresent(retrievedFacts, forKey: .retrievedFacts)
     }
 }
-

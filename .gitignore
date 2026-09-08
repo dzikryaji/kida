@@ -12,6 +12,10 @@ xcuserdata/
 .venv/
 .venv-fastvlm/
 __pycache__/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
 
 # Server model/artifact downloads (pulled at runtime, not committed)
 Server/mlx_models/

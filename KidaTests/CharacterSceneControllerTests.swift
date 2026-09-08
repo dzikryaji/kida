@@ -166,7 +166,6 @@ private final class ControllableCharacterFaceFactory: CharacterFaceBuilding {
         return makeEntity(kind: "neutral")
     }
 
-    func preloadBaseFace() async {}
 
     func makeFace(personality: CharacterFaceFactory.Personality) async throws -> Entity {
         requestedPersonalities.append(personality)

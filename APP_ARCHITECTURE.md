@@ -4,7 +4,7 @@
 
 ## 1. Snapshot and source of truth
 
-This guide describes the repository as reconciled through the **Phase 6 technical gate on 2026-09-08** on branch **`current-main`**. Phase 6 still awaits its human-created checkpoint commit; the mandatory initiative-final reconciliation remains required after Phases 7–8 and the approved gap work.
+This guide describes the repository as reconciled through the **Phase 7 technical gate on 2026-09-08** on branch **`current-main`**. Phase 7 still awaits its human-created checkpoint commit; the mandatory initiative-final reconciliation remains required after Phase 8 and the approved gap work.
 
 - Repository: `/Users/dzikryaji/Documents/code/Swift/Kida`
 - Branch created for this snapshot: `current-main`
@@ -16,7 +16,8 @@ This guide describes the repository as reconciled through the **Phase 6 technica
 - Phase 3 checkpoint: `e2f21a9` (`refactor: split external service adapters`) verified
 - Phase 4 checkpoint: `56ca018` (`refactor: extract scan workflow coordinators`) verified; the signed current source launched on an iPhone 26.6.1 and the user confirmed the complete physical scan/chat/save checklist passed
 - Phase 5 checkpoint: `dbf5da0` (`refactor: simplify AR and presentation structure`) verified; server, complete iOS, unsigned-build, and physical-device gates passed
-- Phase 6 technical gate: 192 Python tests, 89% package coverage, complete iOS scheme, unsigned generic-iOS build, compatibility launchers, dependency-light imports, repository hygiene, and safe-diagnostic checks passed; human checkpoint pending
+- Phase 6 checkpoint: `9c0cde9` (`refactor: modularize Python server`) verified
+- Phase 7 technical gate: 192 Python tests, 87% branch-aware package coverage, 145 Swift tests, two UI tests, unsigned Debug/Release builds, analyzers, resources, compatibility, and repository hygiene passed; human checkpoint pending
 - Xcode used to verify the app: Xcode 26.6, build 17F113
 - Verification: unsigned Debug build for a generic iOS device succeeded with the iPhoneOS 26.5 SDK
 - Important provenance: the initial audit observed pre-existing uncommitted app changes. Before the accepted baseline was created, the user directed that unrelated app changes be restored. Commit `ba775da` adds only this guide and `REFACTORING_TDD_PLAN.md`; its production source tree therefore matches parent `ecd14bc`. Claims originating from the earlier live-tree audit must be reverified against this reproducible baseline during characterization and the mandatory final architecture reconciliation.
@@ -84,7 +85,7 @@ Architecturally, this is a single iOS application target plus an optional, indep
 | Speech recognition | Speech + AVFoundation | Live English speech-to-text |
 | Speech synthesis | ElevenLabs REST API | Stable per-object voice; MP3 playback through `AVAudioPlayer` |
 | Sticker generation | BiRefNet through rembg/ONNX or PyTorch | Optional Mac endpoint, transparent cutout + white outline |
-| Assets | USDZ + asset catalogs | Face parts, accessories, icon, splash, sample images |
+| Assets | USDZ + asset catalogs | Face parts, accessories, app icon, and splash image |
 | Build/test | Xcode project, filesystem-synchronized groups, Swift Testing, XCTest/XCUITest | `Kida`, `KidaTests`, and `KidaUITests`; no package manager dependencies |
 | Server | Python 3 package + standard HTTP server | `kida_server` contains API, services, domain, adapters, configuration, composition, and safe diagnostics; `ThreadingHTTPServer` remains the transport |
 | Server tests | pytest, pytest-cov + shared JSON fixtures | 192 pure, adapter, contract, composition, and patched ephemeral-loopback API cases; optional ML/sticker packages are not required |
@@ -99,7 +100,7 @@ Key build settings:
 
 - Targets: `Kida`, `KidaTests`, and `KidaUITests`; generated scheme: `Kida`
 - Product: iOS application
-- Bundle identifier: `com.dzikryaji.kida`
+- Bundle identifier: `com.dzikryaji.kida2`
 - Marketing/build version: `1.0` / `1`
 - Deployment target: iOS 26.5
 - Device families: iPhone and iPad
@@ -190,7 +191,7 @@ Kida/
 ├── ViewModel/
 │   ├── ScanViewModel.swift        Presentation state, UI intents and effect mapping
 │   └── CollectionViewModel.swift  Collection presentation logic
-└── Assets.xcassets/               App icon, splash and sample assets
+└── Assets.xcassets/               App icon, splash and accent color
 
 Server/
 ├── kida_vlm_server.py             15-line compatibility alias and executable CLI
@@ -247,7 +248,7 @@ Refactoring/                       Sequential execution state, evidence and audi
 
 `RootView` owns one long-lived injected `ScanViewModel`; `ContentView` observes it and presents two tabs: Scan and Collection. The initial selected tab is currently **Collection**, not Scan. The tab bar hides while a scan is running, an AR object is placed, or collection detail is open.
 
-The collection search and filter buttons are visually present but have empty actions. Repository and view-model search support exists, but it is not wired to those controls.
+The collection search and filter buttons are visually present but have empty actions. No dormant repository/view-model search API remains; Gap D must add the behavior test-first from the UI intent through persistence.
 
 ## 8. Scan-to-character runtime flow
 
@@ -531,11 +532,11 @@ Minimum behavioral acceptance checklist:
 
 These are observations of the current implementation, not hypothetical redesign suggestions:
 
-1. Phase 5 checkpoint `dbf5da0` and the Phase 6 technical gates pass. Phase 6 still needs a human checkpoint. This guide remains an interim initiative snapshot and must be reconciled again after the final planned phase and approved gap work.
+1. Phase 6 checkpoint `9c0cde9` and the Phase 7 technical gates pass. Phase 7 still needs a human checkpoint. This guide remains an interim initiative snapshot and must be reconciled again after Phase 8 and approved gap work.
 2. The README says SAM has a Vision fallback, but production `AppDependencies` composes SAM only. `HybridObjectSegmenter` must be wired for that claim to be true.
 3. README/server comments describe on-device sticker fallback, but the current client has remote-only sticker generation.
 4. README describes `AVSpeechSynthesizer` fallback, but current TTS is ElevenLabs or silence.
-5. Collection search/filter buttons are placeholders even though repository search logic exists.
+5. Collection search/filter buttons are placeholders; unused dormant search APIs were removed in Phase 7 and Gap D must implement the complete path test-first.
 6. The initial main tab is Collection; confirm whether product intent is to land on Scan.
 7. The app targets both iPhone and iPad while requesting portrait/full-screen behavior; tablet UX and the deprecated `UIRequiresFullScreen` key need review.
 8. Local iOS unit/UI and dependency-light Python gates now exist, but no hosted CI workflow enforces them yet.
@@ -543,7 +544,7 @@ These are observations of the current implementation, not hypothetical redesign 
 10. Direct client-side Gemini and ElevenLabs secrets are unsuitable for a broadly distributed production app.
 11. `INTEGRATION_NOTES.md` still says several AI files are unwired, but the filesystem-synchronized Xcode target now compiles them and `ScanViewModel` calls them.
 12. The duplicate AR factory gap is closed; the remaining 621-line face factory is focused but still large enough to monitor during future changes.
-13. The app is roughly 300 MB in the repository, dominated by Core ML weights and USDZ assets; cloning, app size and device memory/performance should be monitored.
+13. The app is roughly 297 MB in the repository, dominated by Core ML weights and USDZ assets; cloning, app size and device memory/performance should be monitored.
 14. The Phase 5 current source builds, installs, and launches on an iPhone 26.6.1. The user confirmed ordinary and blank/low-detail scans, canonical AR visuals/transitions, text/voice chat, cancellation, save/collection/delete, and unavailable-provider behavior.
 15. Onboarding completion is not persisted, despite the earlier guide/acceptance claim that later launches skip it.
 16. Swift 6 migration is blocked by recorded SAM2 model/helper isolation warnings, Vision `CVPixelBuffer` Sendable/await warnings, and `AIDebugLogger` isolation warnings.
@@ -556,12 +557,13 @@ At documentation time:
 
 - Xcode discovers three targets (`Kida`, `KidaTests`, `KidaUITests`) and one generated `Kida` scheme.
 - An unsigned Debug build for generic iOS using SDK 26.5 completed with `** BUILD SUCCEEDED **`.
-- The Phase 6 local gate passes 192 Python tests with 89% `kida_server` statement coverage; API/application modules are 100% covered and application services are 99–100% covered.
+- The Phase 7 local gate passes 192 Python tests with 87% branch-aware `kida_server` coverage; API/application modules are 99–100% covered and application services are 99–100% covered.
 - The complete iOS scheme, including Swift, shared-contract, and XCUITest targets, exits 0 with parallel testing disabled. The isolated unsigned generic-iOS Debug build also exits 0.
-- Final Phase 6 gates emit only the carried `UIRequiresFullScreen` deprecation, SAM/Vision/logger concurrency warnings, and non-failing LLDB debugger-store diagnostic. None is suppressed.
+- Final Phase 7 gates emit only the carried `UIRequiresFullScreen` deprecation, SAM/Vision/logger concurrency warnings, Xcode's no-AppIntents metadata notice, and non-failing LLDB debugger-store diagnostic. None is suppressed.
 - Phase 5 establishes one canonical AR production path, reduces `ScanView` from 711 to 216 lines, moves collection repository construction to `CollectionScene`, and adds deterministic Debug-only UI smoke composition.
 - Phase 6 establishes a 3,257-line Python package with no internal import cycle or package-to-legacy dependency. The HTTP handler is 127 lines, composition is 203 lines, and no package file exceeds 248 lines. Twelve top-level compatibility modules remain intentionally because tests, launchers, commands, or documented imports still exercise them.
-- Repository disk usage was about 300 MB; bundled SAM model content was about 90 MB and AR USDZ models about 36 MB.
+- Phase 7 removes confirmed-unused Swift declarations and internal persistence APIs, the 159-line dormant persona factory, 355 lines of obsolete commented implementation, three unreferenced mug image sets, seven stale plist keys, two Python test imports, four tracked Xcode-user files, and local generated artifacts. Final Periphery output contains only 18 classified false-positive/deferred rows, while Ruff and high-confidence Vulture are empty.
+- Repository disk usage is about 297 MB; bundled SAM model content is about 90 MB and AR USDZ models about 36 MB. The three removed image sets reduce the built Debug app by about 8 MB.
 - The structured Python suite collects without Pillow or ML dependencies because Pillow is imported only at the image-processing boundary; follow `TESTING.md` using `Server/requirements-dev.txt`.
 
 When behavior changes, update this guide in the same change—especially the provider order, JSON contracts, persona/risk rules, asset-name mappings, persistence schema, required configuration and known-gap list.

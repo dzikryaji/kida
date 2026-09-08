@@ -50,12 +50,6 @@ final class FileImageRepository: ImageStoring {
         try? FileManager.default.removeItem(at: url)
     }
 
-    func replace(oldFilename: String?, with newData: Data?) -> String? {
-        guard let newData else { return oldFilename }
-        delete(oldFilename)
-        return save(newData)
-    }
-
     private static func fileExtension(for data: Data) -> String {
         let bytes = [UInt8](data.prefix(12))
 

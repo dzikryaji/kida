@@ -12,8 +12,6 @@ struct ApplicationImageBoundaryTests {
             label: "cup",
             confidence: 0.8,
             capturedImage: payload,
-            boundingBox: nil,
-            segmentation: nil,
             alternatives: []
         )
 
@@ -26,13 +24,9 @@ struct ApplicationImageBoundaryTests {
         let segmentation = ObjectSegmentation(
             boundingBox: .zero,
             centroid: .zero,
-            areaFraction: 0,
-            selectedInstanceIndex: 0,
-            instanceCount: 1,
             maskPreviewImage: CapturedImagePayload(image: image)
         )
 
         #expect(segmentation.maskPreviewImage?.image === image)
     }
 }
-
