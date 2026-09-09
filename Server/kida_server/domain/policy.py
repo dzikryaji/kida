@@ -145,3 +145,16 @@ def is_safe_fact_snippet(text: str) -> bool:
         return False
     return "$" not in lower
 
+
+def is_safe_search_question(text: str) -> bool:
+    """Accept concise child questions while blocking unsafe retrieval prompts."""
+    lower = text.lower().strip()
+    if len(lower) < 4:
+        return False
+    if "http" in lower or "www." in lower:
+        return False
+    if any(word in lower for word in UNSAFE_FACT_WORDS):
+        return False
+    if any(word in lower for word in SHOPPING_WORDS):
+        return False
+    return "$" not in lower

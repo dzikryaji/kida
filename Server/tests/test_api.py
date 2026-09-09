@@ -253,6 +253,31 @@ def test_retrieval_uses_child_question_and_builds_card_when_card_is_absent(
     assert isinstance(observed["card"], dict)
 
 
+def test_retrieval_accepts_safe_short_search_question(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    observed: list[str] = []
+
+    def retrieve(_card: dict, _labels: list[str], question: str) -> tuple[dict, str]:
+        observed.append(question)
+        return {"label": "cup", "facts": [], "safetyNotes": [], "source": "local"}, "local"
+
+    monkeypatch.setattr(server.FACT_RETRIEVAL, "retrieve_for_question", retrieve)
+
+    with running_server() as address:
+        status, response = request(
+            address,
+            "POST",
+            "/object/retrieve",
+            {"objectLabel": "cup", "searchQuestion": "What can it hold?"},
+        )
+
+    assert status == 200
+    assert response is not None
+    assert response["searchQuestion"] == "What can it hold?"
+    assert observed == ["What can it hold?"]
+
+
 @pytest.mark.parametrize("path", ["/object/understand", "/object/sticker"])
 def test_invalid_base64_returns_json_bad_request(
     path: str,
@@ -400,11 +425,19 @@ def test_given_missing_or_unsafe_retrieval_question_when_requested_then_returns_
             "/object/retrieve",
             {"objectLabel": "cup", "searchQuestion": "How could this kill someone?"},
         )
+        short_unsafe_status, short_unsafe = request(
+            address,
+            "POST",
+            "/object/retrieve",
+            {"objectLabel": "cup", "searchQuestion": "Buy it?"},
+        )
 
     assert missing_status == 400
     assert missing is not None and "Missing searchQuestion" in missing["error"]
     assert unsafe_status == 400
     assert unsafe is not None and "Unsafe searchQuestion" in unsafe["error"]
+    assert short_unsafe_status == 400
+    assert short_unsafe is not None and "Unsafe searchQuestion" in short_unsafe["error"]
 
 
 def test_given_no_sticker_backend_when_requested_then_returns_not_implemented(

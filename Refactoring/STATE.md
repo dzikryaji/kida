@@ -1,18 +1,18 @@
 # Refactoring execution state
 
 - Initiative status: Active
-- Active phase: Phase 8
+- Active phase: Phase 9
 - Phase status: Technical work complete; awaiting human checkpoint
-- Active task: None
-- Task status: P8-T12 technical work passed; checkpoint pending
+- Active task: None; checkpoint verification is next
+- Task status: P9-T07 complete
 - Blocked on: None
-- Authoritative branch/worktree: `current-main` at `/Users/dzikryaji/Documents/code/Swift/Kida`
-- Last completed phase: Phase 7
-- Last completed task: P8-T12
-- Last verified Git SHA: `8c2d57ac5f8823d81493ca2ad9ea152dd769b7dd`
-- Previous-phase checkpoint: `8c2d57ac5f8823d81493ca2ad9ea152dd769b7dd` (`refactor: remove confirmed unused code and resources`)
+- Authoritative branch/worktree: `refactor` at `/Users/dzikryaji/Documents/code/Swift/Kida`
+- Last completed phase: Phase 8
+- Last completed task: P9-T07
+- Last verified Git SHA: `f3ae3ab6c8387833bf9e17a62ed21d38103973a9`
+- Previous-phase checkpoint: `f3ae3ab6c8387833bf9e17a62ed21d38103973a9` (`chore: finish folder migration, docs and CI`)
 - Human-created commits in active phase: None
-- Required commit checkpoint: Phase 8 checkpoint pending after technical completion
+- Required commit checkpoint: Phase 9 checkpoint pending after technical completion
 - Last updated by/date: Codex / 2026-09-09
 
 ## Lock invariant

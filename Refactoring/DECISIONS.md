@@ -180,3 +180,31 @@ Record decisions that change direction, scope, contracts, persistence, supported
 - Evidence: the maintainer explicitly requested new phases after approving the updated Cloudflare/on-device gap direction. `REFACTORING_TDD_PLAN.md` maps each gap to a numbered phase, and `Refactoring/phase-09/TASKS.md` through `phase-17/TASKS.md` define sequential Red-Green-Refactor work, observable gates, stop conditions, rollback and human checkpoints.
 - Consequence: Phase 8 remains technically complete and awaiting its human checkpoint. None of Phases 9–17 is active or authorized. Phase 9 may start only after the Phase 8 checkpoint and first hosted CI result are verified and `STATE.md` is explicitly advanced to P9-T01. `FINAL-T01` remains the mandatory last task after verified Phase 17 closure.
 - Compatibility boundary: this decision changes planning documentation only. It does not alter production code, current runtime behavior, public contracts, provider configuration, deployment, Git staging or commits.
+
+## D-0021 — Accept Phase 8 checkpoint; retain hosted-CI prerequisite for Phase 9
+
+- Date: 2026-09-09
+- Status: Accepted checkpoint; Phase 9 remains locked
+- Decision: Accept human checkpoint `f3ae3ab6c8387833bf9e17a62ed21d38103973a9` (`chore: finish folder migration, docs and CI`) as Phase 8 closure. Do not activate P9-T01 until the first hosted Quality workflow result for this checkpoint is recorded.
+- Evidence: checkpoint is HEAD on `current-main`, authored and committed by Dzikry Aji Santoso; tree and index are clean; exactly one worktree exists; commit scope matches Phase 8. Read-only GitHub lookup returned no workflow run, and `git ls-remote --heads origin current-main` returned no branch, proving `current-main` has not been pushed.
+- Consequence: Phase 8 is Complete. Maintainer must push `current-main`; its push-triggered Quality workflow must finish and be recorded before `STATE.md` advances to Phase 9/P9-T01.
+- Authorization boundary: Codex did not push, stage or commit. This record does not waive the CI prerequisite or authorize parallel gap work.
+
+## D-0022 — Verify renamed branch and hosted CI; authorize Phase 9
+
+- Date: 2026-09-09
+- Status: Accepted
+- Decision: Recognize `refactor` as the renamed authoritative branch and activate Phase 9 only at P9-T01.
+- Evidence: local `refactor` tracks `origin/refactor` at human checkpoint `f3ae3ab`; one worktree exists; index is empty; only explained post-checkpoint Phase 8 acceptance records are modified. Hosted Quality run `34298268174` passed both `server-and-repository` and `ios` jobs, including repository tools, secret scan, Ruff, server coverage, complete iOS scheme, and unsigned Debug/Release builds.
+- Consequence: Phase 8 is fully complete. Phase 9 may close Gap A and Gap J through P9-T01–P9-T07 strictly in order. Phases 10–17 remain locked.
+- Follow-up: hosted runner reports Node.js 20 action-runtime deprecation for `actions/checkout@v4` and `actions/setup-python@v5`; record as CI maintenance debt outside Gap A/J scope.
+- Authorization boundary: this authorizes Phase 9 TDD implementation, not staging, committing, pushing, or parallel gap work by Codex.
+
+## D-0023 — Close Phase 9 technically; retain human checkpoint gate
+
+- Date: 2026-09-09
+- Status: Recorded
+- Decision: Treat P9-T01 through P9-T07 as technically complete and Gaps A/J as technically closed. Do not authorize Phase 10 until the human-created Phase 9 checkpoint is verified.
+- Evidence: 197 server tests pass with 87% branch coverage; Ruff, seven repository-tool tests, tracked-secret scan, 151 Swift tests, two UI journeys, final unsigned Debug/Release builds, normal/forced-Vision physical checks, cancellation, restored normal scan, architecture reconciliation, and unused-code audits pass. Periphery no longer reports the formerly dormant Gap A segmenters.
+- Consequence: Phase 9 awaits maintainer review and checkpoint. Recommended commit: `fix: close safety and segmentation fallback gaps`. Phase 10 remains locked.
+- Authorization boundary: Codex did not stage, commit, or push. No Phase 10 implementation is authorized by this record.

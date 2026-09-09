@@ -1,10 +1,10 @@
 # Current visual-understanding, conversation, and sticker integration
 
-This document describes current `current-main` behavior. Historical “staged but not wired” branch instructions were removed because the integrations now compile and are composed by `Kida/App/AppDependencies.swift`.
+This document describes current `refactor` behavior. Historical “staged but not wired” branch instructions were removed because the integrations now compile and are composed by `Kida/App/AppDependencies.swift`.
 
 ## iOS provider flow
 
-1. `ScanFrameProcessor` captures the selected camera frame and asks `SAM2ObjectSegmenter` for a mask.
+1. `ScanFrameProcessor` captures the selected camera frame and asks `HybridObjectSegmenter` for a mask. SAM 2 runs first; Vision foreground-instance segmentation runs once with the same target when SAM returns nil.
 2. `ScanPersonaCoordinator` creates a generic detection hint and calls `CascadingVisualUnderstandingProvider`.
 3. Provider order is `MacVLMClient`, then `GeminiClient`; unavailable providers are skipped, ordinary failures advance, and cancellation stops the cascade.
 4. If no provider result is available, local `ObjectFactStore` facts and the generic `object` identity preserve a usable scan path.
@@ -37,7 +37,8 @@ Protected routes accept the configured bearer or `X-Kida-Token` value. With no t
 
 ## Explicitly unwired gaps
 
-- `HybridObjectSegmenter` exists but live composition uses `SAM2ObjectSegmenter`; Vision fallback is Gap A.
 - no `AVSpeechSynthesizer` fallback exists; Apple TTS is Gap B.
 - sticker generation has no on-device fallback; `targetBox` and `focusPoint` are retained for Gap C.
 - server and direct Gemini/ElevenLabs configuration are prototype integrations, not hardened public infrastructure.
+
+Gap A is closed: production uses the tested SAM-to-Vision cascade. A Debug-only `-kida-force-vision-segmentation` argument exists solely for deterministic physical verification; Release always uses the hybrid.

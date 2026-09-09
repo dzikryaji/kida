@@ -4,10 +4,10 @@
 
 ## 1. Snapshot and source of truth
 
-This guide describes the repository as reconciled through the **Phase 8 technical gate on 2026-09-09** on branch **`current-main`**. Phase 8 awaits its human-created checkpoint commit. This is the required Phase 8 snapshot; the separate initiative-final reconciliation remains required after every accepted known gap is closed, explicitly deferred with an owner/reason, or removed from scope.
+This guide describes the repository as reconciled through the **Phase 9 technical gate on 2026-09-09** on branch **`refactor`**. Phase 9 awaits its human-created checkpoint commit. Gap A (SAM-to-Vision fallback) and Gap J (short-question safety) are technically closed. The separate initiative-final reconciliation remains required after every accepted known gap is closed, explicitly deferred with an owner/reason, or removed from scope.
 
 - Repository: `/Users/dzikryaji/Documents/code/Swift/Kida`
-- Branch created for this snapshot: `current-main`
+- Authoritative branch: `refactor`, renamed by the maintainer from `current-main`
 - Branch point: `ecd14bc` (`Update team members in README`), also `main` and `origin/main` at inspection time
 - Accepted Phase 0 baseline: `ba775da78666f2a188afe15837d7bd2d67b43cb9` (`docs: add architecture and sequential TDD refactoring plan`), created by the human maintainer
 - Verified Phase 0 execution checkpoint: `9ada58a071d65ebdfe55ae71e45eaa7034e2dd49` (`chore: record phase 0 baseline verification`)
@@ -18,7 +18,8 @@ This guide describes the repository as reconciled through the **Phase 8 technica
 - Phase 5 checkpoint: `dbf5da0` (`refactor: simplify AR and presentation structure`) verified; server, complete iOS, unsigned-build, and physical-device gates passed
 - Phase 6 checkpoint: `9c0cde9` (`refactor: modularize Python server`) verified
 - Phase 7 checkpoint: `8c2d57a` (`refactor: remove confirmed unused code and resources`) verified
-- Phase 8 technical gate: capability-based production/test folders, current project/integration/contributor docs, tracked-secret tooling, CI workflow, 192 Python tests at 87% branch-aware package coverage, 145 Swift tests, two UI tests, and unsigned Debug/Release builds passed; human checkpoint pending
+- Phase 8 checkpoint: `f3ae3ab` (`chore: finish folder migration, docs and CI`) and hosted Quality run `34298268174` verified
+- Phase 9 technical gate: question-specific safety, production SAM-to-Vision composition, cancellation hardening, 197 Python tests at 87% branch-aware package coverage, 151 Swift tests, two UI tests, unsigned Debug/Release builds, and physical normal/forced-Vision checks passed; human checkpoint pending
 - Xcode used to verify the app: Xcode 26.6, build 17F113
 - Verification: unsigned Debug build for a generic iOS device succeeded with the iPhoneOS 26.5 SDK
 - Important provenance: the initial audit observed pre-existing uncommitted app changes. Before the accepted baseline was created, the user directed that unrelated app changes be restored. Commit `ba775da` adds only this guide and `REFACTORING_TDD_PLAN.md`; its production source tree therefore matches parent `ecd14bc`. Claims originating from the earlier live-tree audit must be reverified against this reproducible baseline during characterization and the mandatory final architecture reconciliation.
@@ -50,7 +51,7 @@ flowchart LR
     VM --> FLOW[Scan / conversation / save coordinators]
     FLOW --> SCENE[CharacterSceneController]
     SCENE --> AR[ARKit + RealityKit]
-    FLOW --> SEG[Core ML SAM 2]
+    FLOW --> SEG[SAM 2 → Vision fallback]
     FLOW --> VLM[Visual-understanding cascade]
     VLM --> MAC[Optional Mac Python server]
     VLM --> GEMINI[Gemini REST fallback]
@@ -78,7 +79,7 @@ Architecturally, this is a single iOS application target plus an optional, indep
 | Files | Foundation `FileManager` | Raw JPEG/PNG and segmented sticker PNG in Documents/ScannedImages |
 | AR | ARKit + RealityKit | Camera session, raycasts, anchors, 3D face/accessories/bubbles |
 | On-device segmentation | Core ML SAM 2.1 Small | Tap-conditioned mask, bounding box, centroid |
-| Alternate segmentation | Vision foreground instance masks | Implemented as `VisionObjectSegmenter`; only used if a caller injects it or `HybridObjectSegmenter` |
+| Alternate segmentation | Vision foreground instance masks | Production fallback when SAM returns nil; directly selectable only by a Debug physical-test argument |
 | On-device language model | Apple Foundation Models | Grounded object chat on iOS 26+ |
 | Cloud vision fallback | Gemini Generate Content REST API | Image-to-structured object card |
 | Local vision | Python server + MLX VLM | Qwen3-VL default, with FastVLM and SmolVLM launcher variants |
@@ -89,7 +90,7 @@ Architecturally, this is a single iOS application target plus an optional, indep
 | Assets | USDZ + asset catalogs | Face parts, accessories, app icon, and splash image |
 | Build/test | Xcode project, filesystem-synchronized groups, Swift Testing, XCTest/XCUITest, GitHub Actions | `Kida`, `KidaTests`, and `KidaUITests`; no package manager dependencies; complete scheme plus unsigned Debug/Release CI |
 | Server | Python 3 package + standard HTTP server | `kida_server` contains API, services, domain, adapters, configuration, composition, and safe diagnostics; `ThreadingHTTPServer` remains the transport |
-| Server tests | pytest, pytest-cov, Ruff + shared JSON fixtures | 192 pure, adapter, contract, composition, and patched ephemeral-loopback API cases; 80% branch-coverage floor and correctness lint; optional ML/sticker packages are not required |
+| Server tests | pytest, pytest-cov, Ruff + shared JSON fixtures | 197 pure, adapter, contract, composition, and patched ephemeral-loopback API cases; 80% branch-coverage floor and correctness lint; optional ML/sticker packages are not required |
 
 There are no Swift Package Manager packages, CocoaPods, or Carthage dependencies. The Swift target uses Apple frameworks and direct HTTP calls to external APIs.
 
@@ -274,7 +275,7 @@ Detailed behavior:
 2. The visible center guide is the target. Any allowed tap starts a scan, but the tap location itself is ignored; the exact center of the AR view is passed to the view model.
 3. `ScanViewModel` forwards opaque `PixelBufferReference` and `ARViewReference` values. `CoreImageScanFrameCapturer` immediately captures the current frame as `CapturedImagePayload`, and the same payload is reused during asynchronous segmentation and saving.
 4. `SAMAnchorMath` converts the screen point to bottom-left-origin normalized image coordinates.
-5. The default injected segmenter is `SAM2ObjectSegmenter`. It runs three bundled Core ML models: image encoder, point-prompt encoder, and mask decoder. It chooses the highest-scoring mask and derives normalized bounds, centroid and area.
+5. The default injected segmenter is `HybridObjectSegmenter`. It asks `SAM2ObjectSegmenter` first; SAM runs three bundled Core ML models and derives normalized bounds, centroid and area from the highest-scoring mask. If SAM returns nil, the hybrid asks `VisionObjectSegmenter` once with the same pixel buffer, target point and preview choice.
 6. If segmentation fails, placement falls back to the center guide. If it succeeds, the mask centroid becomes the placement screen point.
 7. `CharacterSceneController`, through `ScanPlacementCoordinator` and `ARPlacementService`, tries existing vertical plane geometry, then an estimated vertical plane, then places an anchor 0.3 meters along the camera ray. The ViewModel receives only an opaque `CharacterSceneID`.
 8. A neutral face appears immediately. Word-by-word thinking bubbles hide VLM latency.
@@ -285,9 +286,9 @@ Concurrency/race control is deliberate. `ScanViewState` derives scan/understandi
 
 ### Segmentation nuance
 
-`HybridObjectSegmenter` exists and falls back from SAM 2 to `VisionObjectSegmenter`, but production `AppDependencies` currently composes `SAM2ObjectSegmenter()` directly. Therefore the production default scan path does **not** use the Vision fallback claimed in parts of `README.md`. To enable it, compose `HybridObjectSegmenter()` in `AppDependencies` after a failing behavior test and product approval.
+Production `AppDependencies` composes `HybridObjectSegmenter`. SAM success skips Vision; SAM nil invokes Vision exactly once; cancellation before work or after SAM prevents stale output and fallback work. If both adapters return nil, `ScanFrameProcessor` keeps the center guide placement.
 
-`VisionObjectSegmenter` uses `VNGenerateForegroundInstanceMaskRequest`, scores instances by target proximity/area, and can generate a tinted preview. The live scan requests `includePreview: false` for speed.
+`VisionObjectSegmenter` uses `VNGenerateForegroundInstanceMaskRequest`, scores instances by target proximity/area, and can generate a tinted preview. The live scan requests `includePreview: false` for speed. Debug builds accept `-kida-force-vision-segmentation` solely for repeatable physical verification; Release ignores this seam and always uses the hybrid.
 
 ## 9. AR character system
 
@@ -374,6 +375,8 @@ Safety has multiple layers:
 - grounding/citation overlap checks after generation;
 - server-side card, fact and search-query sanitization;
 - dangerous objects skip optional Tavily enrichment at scan time.
+
+Server retrieval uses two independently named policies: `is_safe_fact_snippet` retains the minimum-length/content rules for returned facts, while `is_safe_search_question` accepts concise safe child questions such as “What can it hold?” and still blocks unsafe, shopping, URL and currency content before retrieval transport runs.
 
 This is a prototype safety policy, not a substitute for a formal child-safety, privacy, red-team, and legal review before public distribution.
 
@@ -533,14 +536,14 @@ Minimum behavioral acceptance checklist:
 
 These are observations of the current implementation, not hypothetical redesign suggestions:
 
-1. Phase 7 checkpoint `8c2d57a` and the Phase 8 technical gates pass. Phase 8 still needs a human checkpoint. This guide is an interim initiative snapshot and must be reconciled again after accepted gap work is closed or explicitly disposed.
-2. Production `AppDependencies` composes SAM directly. `HybridObjectSegmenter` exists and is tested, but SAM-to-Vision fallback remains unwired Gap A.
+1. Phase 8 checkpoint `f3ae3ab` and hosted Quality run `34298268174` pass. Phase 9 technically closes Gaps A/J and still needs a human checkpoint. This guide remains an interim initiative snapshot.
+2. Gap A is closed: production uses SAM first, Vision on nil, cancellation rejects stale work, and device checks passed.
 3. The current client has remote-only Mac sticker generation. Cloud/on-device sticker fallback remains Gap C.
 4. Current TTS is direct ElevenLabs or silence. Gateway routing and Apple `AVSpeechSynthesizer` fallback remain Gap B.
 5. Collection search/filter buttons are placeholders; unused dormant search APIs were removed in Phase 7 and Gap D must implement the complete path test-first.
 6. The initial main tab is Collection; confirm whether product intent is to land on Scan.
 7. The app targets both iPhone and iPad while requesting portrait/full-screen behavior; tablet UX and the deprecated `UIRequiresFullScreen` key need review.
-8. `.github/workflows/quality.yml` now defines hosted server/repository and iOS gates. Its syntax and every called command pass locally; the first hosted run cannot occur until the human checkpoint is committed and pushed.
+8. `.github/workflows/quality.yml` defines hosted server/repository and iOS gates. Its first run passed at the Phase 8 checkpoint; Phase 9 requires a new run after its human checkpoint is pushed.
 9. The server uses a development-grade threaded standard-library HTTP stack and in-memory caches. Safe local structured diagnostics now exist, but it has no durable cache, rate limiting, metrics/tracing backend, TLS termination or production process manager.
 10. Direct client-side Gemini and ElevenLabs secrets are unsuitable for a broadly distributed production app.
 11. Project/integration/testing/contributor documentation is reconciled at Phase 8. Future behavior, contract, provider-order, configuration, or ownership changes must update it in the same change.
@@ -550,7 +553,7 @@ These are observations of the current implementation, not hypothetical redesign 
 15. Onboarding completion is not persisted, despite the earlier guide/acceptance claim that later launches skip it.
 16. Swift 6 migration is blocked by recorded SAM2 model/helper isolation warnings, Vision `CVPixelBuffer` Sendable/await warnings, and `AIDebugLogger` isolation warnings.
 17. The current heuristic server response uses the grammatically incorrect phrases “a object” and “as a object”; contract fixtures preserve this until a lower-priority gap test approves correction.
-18. Question retrieval reuses fact-snippet safety validation, so safe-looking short questions such as “What can it hold?” are rejected solely for being under 18 characters. Gap J must introduce question-specific validation test-first without weakening fact sanitation.
+18. Gap J is closed: question retrieval uses `is_safe_search_question`; the fact policy remains unchanged, safe short questions round-trip, and unsafe input stops before retrieval.
 
 ## 19. Verification record
 
@@ -558,14 +561,14 @@ At documentation time:
 
 - Xcode discovers three targets (`Kida`, `KidaTests`, `KidaUITests`) and one generated `Kida` scheme.
 - Unsigned generic-device Debug and Release builds both exit 0 using the canonical project path.
-- The Phase 8 local server gate passes 192 Python tests with 87% branch-aware `kida_server` coverage and an enforced 80% floor.
-- The complete iOS scheme passes 147 declared tests: 145 Swift tests and two XCUITest journeys, with zero failures or skips and parallel testing disabled.
+- The Phase 9 local server gate passes 197 Python tests with 87% branch-aware `kida_server` coverage and an enforced 80% floor.
+- The complete iOS scheme passes 153 declared tests: 151 Swift tests and two XCUITest journeys, with zero failures or skips and parallel testing disabled.
 - Final Phase 8 gates emit the carried `UIRequiresFullScreen` deprecation, SAM/Vision/logger concurrency warnings, run-destination diagnostic, and non-failing LLDB debugger-store diagnostic. None is suppressed.
 - Phase 5 establishes one canonical AR production path, reduces `ScanView` from 711 to 216 lines, moves collection repository construction to `CollectionScene`, and adds deterministic Debug-only UI smoke composition.
 - Phase 6 establishes a 3,257-line Python package with no internal import cycle or package-to-legacy dependency. The HTTP handler is 127 lines, composition is 203 lines, and no package file exceeds 248 lines. Twelve top-level compatibility modules remain intentionally because tests, launchers, commands, or documented imports still exercise them.
-- Phase 7 removes confirmed-unused Swift declarations and internal persistence APIs, the dormant persona factory, obsolete commented implementation, unreferenced image sets, stale plist keys, unused Python test imports, tracked Xcode-user files, and local generated artifacts. Its final Periphery output contains only 18 classified false-positive/deferred rows; high-confidence Vulture is empty.
+- Phase 7 removes confirmed-unused Swift declarations and internal persistence APIs, the dormant persona factory, obsolete commented implementation, unreferenced image sets, stale plist keys, unused Python test imports, tracked Xcode-user files, and local generated artifacts. Phase 9 Periphery output contains only 10 previously classified synthesized/assign-only false positives; the former dormant Gap A segmenters are now live. High-confidence Vulture remains empty.
 - Phase 8 physically aligns all client and test ownership, and its fresh audit finds zero unclassified confirmed-unused artifact. 75/83 Swift production files and all 30 package Python files meet the 300-line soft limit.
-- Seven repository-tool tests, the tracked-secret scan, workflow YAML parse, project plist lint, correctness-focused Ruff rules (`E4`, `E7`, `E9`, `F`), whitespace check, empty index, ignored-tracked check, and single-worktree lock pass. Broader Ruff style modernization reports 76 pre-existing findings and remains outside this structural phase.
+- Seven repository-tool tests, the tracked-secret scan, correctness-focused Ruff rules (`E4`, `E7`, `E9`, `F`), whitespace check, empty index, and single-worktree lock pass. Broader Ruff style modernization remains outside this gap phase.
 - Repository disk usage is about 298 MB; bundled SAM model content is about 90 MB and AR USDZ models about 36 MB.
 - The structured Python suite collects without Pillow or ML dependencies because Pillow is imported only at the image-processing boundary; follow `TESTING.md` using `Server/requirements-dev.txt`.
 

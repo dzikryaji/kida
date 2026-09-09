@@ -1514,6 +1514,8 @@ Known gaps are intentionally scheduled **after Phases 0–8**. Structural refact
 
 Priority within gap track: high.
 
+Status: technically closed by Phase 9 on 2026-09-09; human checkpoint pending.
+
 Test first:
 
 - Given SAM success, Vision is not called.
@@ -1645,6 +1647,8 @@ Test first:
 
 Priority within gap track: medium.
 
+Status: technically closed by Phase 9 on 2026-09-09; human checkpoint pending.
+
 P6-T05 confirmed that `is_safe_fact_snippet` rejects the safe-looking question `What can it hold?` only because it is shorter than 18 characters. The same phrase can appear as a suggested question, so the retrieval endpoint may reject a question the product itself offered.
 
 Test first:
@@ -1659,7 +1663,7 @@ Implementation direction: add a question-specific safety policy and inject it in
 
 ## 11. Sequential gap-closure phases
 
-These phases are pending plan records only. Phase 8 remains the current checkpoint gate. Phase 9 cannot start until the human-created Phase 8 checkpoint is verified, the first hosted CI run is recorded, and `STATE.md` explicitly authorizes P9-T01. Every later phase requires the previous phase's completed evidence, summary, gap review, physical checks where applicable, and verified human checkpoint. No two phase or task streams may overlap.
+Phase 8 checkpoint `f3ae3ab` and its first hosted Quality run are verified. Phase 9 is technically complete and awaits its human checkpoint. Phase 10 remains locked until that checkpoint is verified. Every later phase requires the previous phase's completed evidence, summary, gap review, physical checks where applicable, and verified human checkpoint. No two phase or task streams may overlap.
 
 Each phase has an executable checklist under `Refactoring/phase-NN/TASKS.md`. Before implementation, the executor must refresh external provider terms, model availability, free-tier limits and platform APIs because those facts may change. A changed external fact updates the affected task and decision record; it does not permit silently changing product behavior or skipping the offline fallback.
 

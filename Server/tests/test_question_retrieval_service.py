@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from fact_retrieval import clean_text, is_safe_fact_snippet
+from kida_policy import clean_text, is_safe_search_question
 from kida_server.api.schemas import RetrievalRequest
 from kida_server.services.question_retrieval import QuestionRetrievalService
 
@@ -75,7 +75,7 @@ def make_service(
             heuristic=heuristic,
             retrieval=retrieval,
             clean_text=clean_text,
-            is_safe_question=is_safe_fact_snippet,
+            is_safe_question=is_safe_search_question,
         ),
         heuristic,
         retrieval,
@@ -134,6 +134,39 @@ def test_absent_card_uses_heuristic_and_clean_child_question() -> None:
     assert result.search_question == "What does this hold?"
 
 
+def test_safe_short_question_is_accepted() -> None:
+    service, _heuristic, retrieval = make_service()
+
+    result = service.retrieve(
+        RetrievalRequest(
+            raw_card={"primaryLabel": "cup"},
+            object_label="cup",
+            search_question="What can it hold?",
+            child_question=None,
+        )
+    )
+
+    assert result.search_question == "What can it hold?"
+    assert retrieval.calls[0][2] == "What can it hold?"
+
+
+def test_question_is_cleaned_and_limited_to_160_characters() -> None:
+    service, _heuristic, retrieval = make_service()
+    oversized_question = f"  **What is this used for? {'x' * 180}**  "
+
+    result = service.retrieve(
+        RetrievalRequest(
+            raw_card={"primaryLabel": "cup"},
+            object_label="cup",
+            search_question=oversized_question,
+            child_question=None,
+        )
+    )
+
+    assert len(result.search_question) == 160
+    assert result.search_question == retrieval.calls[0][2]
+
+
 @pytest.mark.parametrize(
     ("retrieval_request", "message"),
     [
@@ -152,6 +185,15 @@ def test_absent_card_uses_heuristic_and_clean_child_question() -> None:
                 object_label="cup",
                 search_question="How could this kill someone?",
                 child_question="What does this hold?",
+            ),
+            "Unsafe searchQuestion",
+        ),
+        (
+            RetrievalRequest(
+                raw_card=None,
+                object_label="cup",
+                search_question="Buy it?",
+                child_question=None,
             ),
             "Unsafe searchQuestion",
         ),

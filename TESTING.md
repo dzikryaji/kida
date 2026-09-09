@@ -18,7 +18,7 @@ python3 -m venv .venv-test
 .venv-test/bin/python -m ruff check --select E4,E7,E9,F Server
 ```
 
-Expected current baseline: 192 tests and at least 80% branch-aware package coverage. Optional MLX, SmolVLM, and sticker dependencies are not needed for this deterministic gate.
+Expected current baseline: 197 tests and at least 80% branch-aware package coverage. Optional MLX, SmolVLM, and sticker dependencies are not needed for this deterministic gate.
 The Ruff gate covers import/runtime correctness (`E4`, `E7`, `E9`, and `F`); broader style modernization remains outside this refactoring phase.
 
 ## Tracked-secret gate
@@ -55,7 +55,7 @@ xcodebuild \
   test
 ```
 
-Expected current baseline: 145 Swift Testing cases and two UI journeys. UI smoke uses test-only launch arguments; it does not request camera permissions or contact providers.
+Expected current baseline: 151 Swift Testing cases and two UI journeys. UI smoke uses test-only launch arguments; it does not request camera permissions or contact providers.
 
 ## Unsigned builds
 
@@ -84,3 +84,5 @@ Existing `UIRequiresFullScreen` and SAM/Vision Swift-concurrency warnings are tr
 ## Physical-device gate
 
 Simulator/CI does not prove camera capture, AR placement, SAM latency, USDZ appearance, microphone/speech permissions, audio playback, local-network reachability, real provider responses, or persistence migration. Run the device checklist in the active phase whenever changed paths affect those capabilities.
+
+For segmentation verification in a Debug build, pass `-kida-force-vision-segmentation` to run the real Vision adapter directly. This is a test seam only; normal Debug and all Release launches use the SAM-first hybrid cascade.

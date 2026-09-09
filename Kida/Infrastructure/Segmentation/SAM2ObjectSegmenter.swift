@@ -29,13 +29,18 @@ final class HybridObjectSegmenter: ObjectSegmenting, @unchecked Sendable {
             return nil
         }
 
-        if targetPoint != nil,
-           let segmentation = await primary.segment(
-            pixelBuffer: pixelBuffer,
-            targetPoint: targetPoint,
-            includePreview: includePreview
-           ) {
-            return segmentation
+        if targetPoint != nil {
+            let segmentation = await primary.segment(
+                pixelBuffer: pixelBuffer,
+                targetPoint: targetPoint,
+                includePreview: includePreview
+            )
+            guard !Task.isCancelled else {
+                return nil
+            }
+            if let segmentation {
+                return segmentation
+            }
         }
 
         guard !Task.isCancelled else {

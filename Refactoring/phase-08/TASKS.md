@@ -2,9 +2,9 @@
 
 ## Phase status
 
-- Status: Technical work complete; awaiting human checkpoint
+- Status: Complete
 - Goal: align physical ownership with established responsibilities, mirror tests, replace stale guidance, add reproducible CI/secret gates, and prove every requested quality dimension remains at least 8/10.
-- Active task: None. P8-T12 technical work passed; human checkpoint pending.
+- Active task: None. Human checkpoint `f3ae3ab` verified.
 - Previous-phase gate: human checkpoint `8c2d57a` (`refactor: remove confirmed unused code and resources`) verified from a clean tree and single worktree.
 - Execution: tasks run only in listed order. No phase, task, agent, worktree, or repository implementation stream may run in parallel.
 
@@ -115,7 +115,7 @@
 
 ### P8-T12 — Architecture snapshot, phase summary, and checkpoint request
 
-- Status: Technical work complete; awaiting human checkpoint
+- Status: Complete; human checkpoint `f3ae3ab` verified
 - Objective: re-read and update `APP_ARCHITECTURE.md` for post-Phase 8 truth, record deviations/gaps, and close technical Phase 8.
 - Acceptance: Phase 8 snapshot matches repository, but remains explicitly distinct from mandatory initiative-final reconciliation after gap disposition.
 - Final recommended commit: `chore: finish folder migration, docs and CI`.
@@ -129,7 +129,7 @@
 - [x] All six quality dimensions meet observable 8/10 criteria.
 - [x] No production ambiguity about active files; zero confirmed-unused artifact remains.
 - [x] Architecture snapshot, scorecard, gap review, rollback, and next-phase guidance complete.
-- [ ] At least one human-created Phase 8 commit is verified.
+- [x] At least one human-created Phase 8 commit is verified: `f3ae3ab`.
 
 ## Commit policy
 

@@ -78,16 +78,23 @@ struct ScanDependencies {
     static func live(processArguments: [String]) -> ScanDependencies {
         let faceFactory = CharacterFaceFactory()
         let bubbleFactory = CharacterBubbleFactory()
+        let segmenter: any ObjectSegmenting
 #if DEBUG
+        if processArguments.contains("-kida-force-vision-segmentation") {
+            segmenter = VisionObjectSegmenter()
+        } else {
+            segmenter = HybridObjectSegmenter()
+        }
         let sceneController: (any CharacterSceneControlling)? = processArguments.contains(
             "-kida-ui-smoke-placed"
         ) ? UISmokeCharacterSceneController() : nil
 #else
+        segmenter = HybridObjectSegmenter()
         let sceneController: (any CharacterSceneControlling)? = nil
 #endif
         return ScanDependencies(
             placementService: ARPlacementService(),
-            segmenter: SAM2ObjectSegmenter(),
+            segmenter: segmenter,
             personaGenerator: FoundationPersonaGenerator(),
             understanding: CascadingVisualUnderstandingProvider(
                 providers: [MacVLMClient(), GeminiClient()]

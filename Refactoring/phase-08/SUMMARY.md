@@ -2,7 +2,7 @@
 
 ## Status
 
-Technical work for P8-T01 through P8-T12 is complete in strict order on `current-main`. Phase 8 is awaiting the required human-created checkpoint; Codex did not stage or commit.
+P8-T01 through P8-T12 completed in strict order on `current-main`. Human-created checkpoint `f3ae3ab6c8387833bf9e17a62ed21d38103973a9` (`chore: finish folder migration, docs and CI`) is verified. Codex did not stage or commit.
 
 Recommended checkpoint scope: all current intentional Phase 8 changes.
 

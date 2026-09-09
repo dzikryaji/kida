@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 import kida_vlm_server as server
+from kida_server.api.schemas import RetrievalRequest, retrieval_response
 
 
 FIXTURE_DIR = Path(__file__).resolve().parents[2] / "Contracts" / "Fixtures"
@@ -70,6 +71,22 @@ def test_given_retrieval_fixtures_when_loaded_then_required_transport_fields_exi
     assert response["retrievedFacts"]["sources"][0]["url"].startswith("https://example.invalid/")
     assert "sources" not in local_response["retrievedFacts"]
     assert local_response["tavilyConfigured"] is False
+
+
+def test_given_short_question_fixture_when_round_tripped_then_contract_and_policy_match() -> None:
+    payload = load_fixture("object-retrieve-request.json")
+
+    decoded = RetrievalRequest.from_payload(payload)
+    encoded = retrieval_response(
+        retrieved={"label": decoded.object_label, "facts": []},
+        source="local",
+        search_question=decoded.search_question,
+        tavily_configured=False,
+    )
+
+    assert decoded.search_question == "What can it hold?"
+    assert server.is_safe_search_question(decoded.search_question) is True
+    assert encoded["searchQuestion"] == payload["searchQuestion"]
 
 
 def test_given_sticker_and_error_fixtures_when_loaded_then_response_shapes_match_handlers() -> None:

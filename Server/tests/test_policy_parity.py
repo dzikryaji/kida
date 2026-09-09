@@ -45,7 +45,11 @@ def test_risk_module_matches_server_entry_point(
 
 
 def test_sanitation_and_fact_safety_module_matches_server_entry_points() -> None:
-    from kida_policy import is_safe_fact_snippet, sanitize_short_text
+    from kida_policy import (
+        is_safe_fact_snippet,
+        is_safe_search_question,
+        sanitize_short_text,
+    )
 
     cases = [
         ("  A cup holds water.  ", "fallback", "A cup holds water."),
@@ -63,6 +67,17 @@ def test_sanitation_and_fact_safety_module_matches_server_entry_points() -> None
     ]:
         assert is_safe_fact_snippet(text) is expected
         assert server.is_safe_fact_snippet(text) is expected
+
+    for text, expected in [
+        ("What can it hold?", True),
+        ("Buy it?", False),
+        ("How could this kill someone?", False),
+        ("Why?", True),
+    ]:
+        assert is_safe_search_question(text) is expected
+        assert server.is_safe_search_question(text) is expected
+
+    assert is_safe_fact_snippet("What can it hold?") is False
 
 
 def test_mlx_runner_routes_card_labels_through_shared_policy() -> None:

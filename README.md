@@ -29,11 +29,11 @@ The Xcode project uses filesystem-synchronized groups. Files under `Kida`, `Kida
 4. Build and run the `Kida` scheme.
 5. For Mac visual understanding, follow `Server/README.md` and point `VLM_SERVER_URL` at that server.
 
-Missing visual-provider configuration does not prevent app launch. Scan resolution falls back to the generic `object` path and local facts. Current provider order is Mac VLM, then Gemini. Current segmentation composition uses SAM 2 directly; the implemented `HybridObjectSegmenter` is retained for known Gap A but is not wired. Current sticker generation uses the Mac endpoint only; no on-device sticker fallback is wired. Current speech output uses ElevenLabs when configured; no `AVSpeechSynthesizer` fallback is wired.
+Missing visual-provider configuration does not prevent app launch. Scan resolution falls back to the generic `object` path and local facts. Current provider order is Mac VLM, then Gemini. Current segmentation composition uses `HybridObjectSegmenter`: SAM 2 runs first and Vision foreground segmentation runs once when SAM returns no mask. Current sticker generation uses the Mac endpoint only; no on-device sticker fallback is wired. Current speech output uses ElevenLabs when configured; no `AVSpeechSynthesizer` fallback is wired.
 
 ## Verify
 
-Run the commands in `TESTING.md`. The deterministic gate covers 192 Python tests, 145 Swift tests, two UI smoke journeys, unsigned Debug/Release builds, linting, tracked-secret scanning, and shared contracts. Physical-device behavior remains a separate gate.
+Run the commands in `TESTING.md`. The deterministic gate covers 197 Python tests, 151 Swift tests, two UI smoke journeys, unsigned Debug/Release builds, linting, tracked-secret scanning, and shared contracts. Physical-device behavior remains a separate gate.
 
 ## Architecture and contribution
 
@@ -45,4 +45,4 @@ Run the commands in `TESTING.md`. The deterministic gate covers 192 Python tests
 
 ## Known limitations
 
-Major known gaps remain tracked in `REFACTORING_TDD_PLAN.md`: SAM-to-Vision fallback composition, Apple TTS fallback, on-device sticker fallback, collection search/filter, initial-tab intent, iPad/orientation policy, production API-key proxy, server production hardening, accessibility/localization, and separate short-question safety validation. These are not silently represented as implemented.
+Major known gaps remain tracked in `REFACTORING_TDD_PLAN.md`: Apple TTS fallback, cloud/on-device sticker fallback, collection search/filter, initial-tab intent, iPad/orientation policy, production API-key proxy, server production hardening, and accessibility/localization. Phase 9 closed SAM-to-Vision composition and separate short-question validation test-first.

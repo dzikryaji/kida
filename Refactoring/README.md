@@ -4,21 +4,21 @@ This directory records execution of `REFACTORING_TDD_PLAN.md`. The plan remains 
 
 ## Current initiative
 
-- Authoritative branch: `current-main`
+- Authoritative branch: `refactor`
 - Execution state: [STATE.md](STATE.md)
 - Cross-phase decisions: [DECISIONS.md](DECISIONS.md)
-- Active phase tasks: [phase-08/TASKS.md](phase-08/TASKS.md)
-- Active phase evidence: [phase-08/EVIDENCE.md](phase-08/EVIDENCE.md)
-- Latest technical phase summary: [phase-08/SUMMARY.md](phase-08/SUMMARY.md)
+- Active phase tasks: [phase-09/TASKS.md](phase-09/TASKS.md)
+- Active phase evidence: [phase-09/EVIDENCE.md](phase-09/EVIDENCE.md)
+- Latest technical phase summary: [phase-09/SUMMARY.md](phase-09/SUMMARY.md)
 - Phase 0 read-only inventory: [phase-00/INVENTORY.md](phase-00/INVENTORY.md)
-- Last checkpoint-complete phase summary: [phase-07/SUMMARY.md](phase-07/SUMMARY.md)
-- Phase 7 checkpoint `8c2d57a` is verified. Phase 8 technical work is complete and awaits its human checkpoint.
+- Last checkpoint-complete phase summary: [phase-08/SUMMARY.md](phase-08/SUMMARY.md)
+- Phase 8 checkpoint `f3ae3ab` and hosted Quality run `34298268174` are verified. Phase 9 is technically complete and awaits its human checkpoint on `refactor`.
 
 ## Pending post-Phase-8 roadmap
 
-These records define future work only. They do not authorize implementation or change current Phase 8 state.
+These records define sequential work. Phase 9 is technically complete; Phase 10 remains locked until the Phase 9 checkpoint is verified.
 
-- [Phase 9](phase-09/TASKS.md): local question safety and SAM-to-Vision reliability — Gaps A/J.
+- [Phase 9](phase-09/TASKS.md): technically complete — Gaps A/J closed; checkpoint pending.
 - [Phase 10](phase-10/TASKS.md): Cloudflare gateway foundation and security boundary — Gaps G/H foundation.
 - [Phase 11](phase-11/TASKS.md): Cloudflare Qwen primary and on-device understanding fallback — Gap G.
 - [Phase 12](phase-12/TASKS.md): ElevenLabs gateway and Apple TTS fallback — Gap B.

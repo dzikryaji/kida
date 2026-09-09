@@ -11,7 +11,7 @@ struct AppCompositionTests {
         let scan = dependencies.scan
 
         #expect(scan.placementService is ARPlacementService)
-        #expect(scan.segmenter is SAM2ObjectSegmenter)
+        #expect(scan.segmenter is HybridObjectSegmenter)
         #expect(scan.personaGenerator is FoundationPersonaGenerator)
         #expect(scan.stickerService is StickerService)
         #expect(scan.voice is ObjectVoice)
@@ -47,7 +47,17 @@ struct AppCompositionTests {
         ).scan
 
         #expect(scan.shouldPrepareDependencies == false)
-        #expect(scan.segmenter is SAM2ObjectSegmenter)
+        #expect(scan.segmenter is HybridObjectSegmenter)
         #expect(scan.understanding is CascadingVisualUnderstandingProvider)
+    }
+
+    @MainActor
+    @Test("Debug physical verification can force the real Vision segmenter")
+    func forcedVisionDefaults() {
+        let scan = AppDependencies.live(
+            processArguments: ["-kida-force-vision-segmentation"]
+        ).scan
+
+        #expect(scan.segmenter is VisionObjectSegmenter)
     }
 }

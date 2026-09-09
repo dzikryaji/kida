@@ -103,7 +103,7 @@ python3 -m venv .venv-test
 .venv-test/bin/python -m ruff check --select E4,E7,E9,F Server
 ```
 
-Current deterministic baseline is 192 tests with at least 80% branch-aware package coverage. See `TESTING.md` for full client/server gates.
+Current deterministic baseline is 197 tests with at least 80% branch-aware package coverage. See `TESTING.md` for full client/server gates.
 
 ## Production boundary
 

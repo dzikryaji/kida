@@ -20,6 +20,7 @@ from kida_server.domain.object_card import sanitized_card
 from kida_server.domain.policy import (
     clean_text,
     is_safe_fact_snippet,
+    is_safe_search_question,
     normalize_label,
     risk_level_for,
     sanitize_short_text,
@@ -81,7 +82,7 @@ QUESTION_RETRIEVAL_SERVICE = QuestionRetrievalService(
     heuristic=HEURISTIC,
     retrieval=FACT_RETRIEVAL,
     clean_text=clean_text,
-    is_safe_question=is_safe_fact_snippet,
+    is_safe_question=is_safe_search_question,
 )
 
 
@@ -187,6 +188,7 @@ __all__ = [
     "_sticker_backend_available",
     "build_application",
     "is_safe_fact_snippet",
+    "is_safe_search_question",
     "main",
     "normalize_label",
     "parse_server_configuration",
