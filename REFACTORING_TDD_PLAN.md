@@ -1524,32 +1524,37 @@ Test first:
 
 Implementation direction: compose `CascadingObjectSegmenter`/current hybrid in `AppDependencies`, not inside `ScanViewModel`.
 
-### Gap B — Add Apple TTS fallback
+### Gap B — Add ElevenLabs-through-Cloudflare with Apple TTS fallback
 
 Priority within gap track: high.
 
 Test first:
 
-- ElevenLabs success uses remote audio only.
-- Missing key, transport error, quota response or invalid audio selects Apple TTS.
+- ElevenLabs success through the authenticated Cloudflare gateway uses remote audio only.
+- Missing gateway configuration, transport error, quota response, invalid audio or offline state selects Apple TTS.
 - Cancellation/stale generation prevents both engines from speaking.
 - Starting speech recognition stops active TTS to prevent self-listening.
+- Production app artifacts contain no ElevenLabs provider secret and cannot select arbitrary upstream URLs, models or voices.
+- Gateway logs exclude child text, audio content, credentials and upstream response bodies by default.
 
-Implementation direction: create a `CascadingCharacterVoiceService` with ElevenLabs first and `AVSpeechSynthesizer` second.
+Implementation direction: create a `CascadingCharacterVoiceService` with an ElevenLabs adapter routed through the Cloudflare gateway first and `AVSpeechSynthesizer` second. Preserve current character voice selection and audio-playback contracts. Keep direct ElevenLabs access available only in explicit development configuration while migration tests require it; production composition must never embed the provider key.
 
-### Gap C — Add on-device sticker fallback
+### Gap C — Replace production BiRefNet with Cloudflare foreground segmentation and SAM fallback
 
 Priority within gap track: medium-high.
 
 Test first:
 
-- Remote BiRefNet success is preferred when configured.
-- Remote failure invokes on-device cutout.
-- On-device cutout respects target box/focus point.
-- Both failures return `nil` and raw-image save succeeds.
+- SAM first identifies and crops the object selected by the target box/focus point before any cloud transformation.
+- Cloudflare Images foreground-segmentation success produces the preferred transparent cutout.
+- Missing cloud configuration, offline state, transport failure, quota exhaustion or invalid cloud output invokes the on-device SAM cutout exactly once.
+- SAM failure invokes the accepted Vision fallback where its output can satisfy the sticker contract.
+- All segmentation failures return `nil` and raw-image save succeeds.
 - Generated PNG has alpha and expected crop/outline rules.
+- Hair, fur, glass, transparent objects, thin structures, multiple foreground objects and low-contrast boundaries have explicit quality fixtures or recorded device observations.
+- Production requests and logs exclude unneeded metadata, child identifiers, raw image bytes and transformed image content.
 
-Implementation direction: a cascading sticker service owns remote/on-device policy; saving use case only asks for an optional sticker.
+Implementation direction: a cascading sticker service owns Cloudflare/on-device policy; the saving use case only asks for an optional sticker. Keep white-outline composition and final crop rules in an app-owned deterministic adapter. Retain BiRefNet only in the development Mac server as a parity oracle during migration; production composition must not call it. Remove the development implementation only after representative-image comparison, rollback sign-off and a separate dead-code decision.
 
 ### Gap D — Finish collection search and filtering
 
@@ -1579,24 +1584,50 @@ Test/verify first:
 - Remove reliance on deprecated `UIRequiresFullScreen` after confirming desired behavior.
 - If not supported, set device-family/product configuration intentionally.
 
-### Gap G — Production API-key proxy
+### Gap G — Cloudflare production gateway and cloud-first Qwen migration
 
 Priority within gap track: required before public production, lower for local prototype.
+
+Approved product direction:
+
+- Online production uses a Cloudflare Worker as the stable Kida API boundary.
+- A Cloudflare-hosted Qwen vision model is the primary object-understanding provider. Select and pin the concrete model only after contract, safety, latency, quality, license and current free-tier checks.
+- On-device object understanding is the automatic fallback for offline state, timeout, provider failure, quota exhaustion or unacceptable output. Candidate model artifacts must keep the installed app below 500 MB; Apple Vision and local facts remain available when the on-device VLM cannot run.
+- Cloudflare Images foreground segmentation is the primary sticker refinement path; SAM 2.1 is the on-device fallback as specified by Gap C.
+- ElevenLabs is the primary speech-synthesis provider through the gateway; Apple system TTS is the fallback as specified by Gap B.
+- Existing iOS/server request and response contracts remain stable unless a separately approved versioned contract change is proven necessary.
+- Tavily is optional and is not required for offline behavior. Apple Foundation Models and bundled facts must never claim to perform live internet search.
+- Free-tier limits are operating constraints, not correctness dependencies. Verify current terms and quotas during implementation; crossing a limit must select fallback instead of breaking the scan, sticker, chat or voice journey or creating an unapproved charge.
 
 Test first:
 
 - App contains no production provider secret.
-- Authenticated proxy enforces user/app identity, quotas, size limits and provider allowlist.
+- Authenticated gateway enforces app/device identity, quotas, image/text size limits, fixed upstream origins and model/voice allowlists.
+- Given an accepted image, cloud Qwen returns the same validated object-card contract consumed by the current app.
+- Given cloud success, no on-device VLM or legacy provider is invoked.
+- Given offline state, timeout, malformed output, provider error or quota exhaustion, on-device understanding runs once and scan creation remains usable.
+- Segmented object input improves target focus without making contextual classification impossible; fixtures compare focused crops with retained scene context where needed.
 - Provider failures return stable client error contracts.
-- Logs never contain keys, full images or child transcripts by default.
+- Logs never contain keys, full images, child transcripts, generated speech or model response bodies by default.
+- Production composition has no dependency on a reachable developer Mac.
+- Release-size evidence proves the installed app remains below 500 MB on each supported device slice.
 
-This may become a separate production service rather than expanding the local Mac server.
+Implementation direction: implement Cloudflare as a replaceable infrastructure adapter behind existing application/domain ports. Keep provider selection, validation, safety policy, cancellation and fallback orchestration outside views. Preserve the old Mac API fixtures as contract evidence. Direct Gemini and direct ElevenLabs adapters may remain only as explicit migration/development paths until parity and rollback acceptance; production must not expose their secrets.
 
-### Gap H — Server production hardening
+### Gap H — Cloudflare production hardening and development-only Mac server
 
-Priority within gap track: required only if server becomes non-local infrastructure.
+Priority within gap track: required before the Cloudflare gateway serves a public build.
 
-Plan separately for TLS termination, robust auth, rate/body-size limits, structured metrics, timeouts, process supervision, durable caching where needed, concurrency limits and deployment. Do not burden the LAN prototype with production abstractions until deployment intent is confirmed.
+Test and verify Cloudflare TLS, App Attest/DeviceCheck or another approved app/device identity mechanism, replay resistance where applicable, rate/body-size limits, abuse controls, fixed upstream allowlists, timeout/cancellation behavior, quota guards, privacy-safe structured metrics, retention policy, deployment rollback and spend protection. No client-bundled shared secret alone may be treated as durable authentication.
+
+Keep the existing Mac server development-only during migration:
+
+- use it as a behavior reference, contract-fixture generator, Cloudflare quality comparator and local integration-test backend;
+- freeze product feature development there except critical compatibility, security or test-support fixes;
+- require an explicit development build/configuration switch so release composition cannot select it;
+- do not require a developer Mac for production startup, scan, chat, voice, sticker or fallback behavior;
+- retain MLX/Qwen and BiRefNet there only while they provide measurable parity/rollback value;
+- remove it later only through a separate evidence-backed dead-code decision after Cloudflare parity, on-device fallback, recovery documentation and human rollback sign-off.
 
 ### Gap I — Accessibility and localization
 
@@ -1626,9 +1657,123 @@ Test first:
 
 Implementation direction: add a question-specific safety policy and inject it into `QuestionRetrievalService`; do not weaken retrieved-fact sanitation.
 
+## 11. Sequential gap-closure phases
+
+These phases are pending plan records only. Phase 8 remains the current checkpoint gate. Phase 9 cannot start until the human-created Phase 8 checkpoint is verified, the first hosted CI run is recorded, and `STATE.md` explicitly authorizes P9-T01. Every later phase requires the previous phase's completed evidence, summary, gap review, physical checks where applicable, and verified human checkpoint. No two phase or task streams may overlap.
+
+Each phase has an executable checklist under `Refactoring/phase-NN/TASKS.md`. Before implementation, the executor must refresh external provider terms, model availability, free-tier limits and platform APIs because those facts may change. A changed external fact updates the affected task and decision record; it does not permit silently changing product behavior or skipping the offline fallback.
+
+### Phase 9 — Local safety and segmentation reliability
+
+Closes: Gap A and Gap J.
+
+Order: separate question safety from fact sanitation first, then wire SAM-to-Vision fallback behind the existing segmentation port. Preserve current payloads, target-point semantics, cancellation and center fallback.
+
+Exit: focused server/iOS tests, complete regressions, unsigned builds and physical SAM/Vision checks pass; short safe questions round-trip; unsafe questions still stop before retrieval; production composition uses the tested segmentation cascade.
+
+Task record: `Refactoring/phase-09/TASKS.md`.
+
+Recommended human checkpoint: `fix: close safety and segmentation fallback gaps`.
+
+### Phase 10 — Cloudflare gateway foundation and security boundary
+
+Closes the gateway-foundation portion of Gap G and establishes Gap H controls needed by later phases.
+
+Order: create the isolated Cloudflare project and deterministic test harness; version existing Kida contracts; implement request validation, app/device authentication seam, upstream allowlists, privacy-safe logging, quota/spend guards and stable error mapping before connecting live providers.
+
+Exit: gateway unit/contract/security tests pass without live credentials; iOS and Python fixtures agree; no production provider secret enters the app; deployment and rollback are documented; no model, TTS or image provider is enabled in production yet.
+
+Task record: `Refactoring/phase-10/TASKS.md`.
+
+Recommended human checkpoint: `feat: establish secure Cloudflare gateway boundary`.
+
+### Phase 11 — Cloud-first Qwen and on-device understanding fallback
+
+Closes the object-understanding portion of Gap G.
+
+Order: benchmark and pin an eligible Cloudflare-hosted Qwen vision model; preserve object-card validation and safety; add the iOS Cloudflare adapter; select and package an on-device fallback only after license, device, latency, quality and installed-size proof; compose cloud first and on-device fallback second; make Mac/Gemini paths development or migration-only.
+
+Exit: cloud success, offline, timeout, quota, malformed-output and cancellation tests pass; representative-image parity is recorded; release composition has no Mac dependency or provider secret; installed app remains below 500 MB per supported device slice; physical-device fallback works with networking disabled.
+
+Task record: `Refactoring/phase-11/TASKS.md`.
+
+Recommended human checkpoint: `feat: add cloud Qwen with on-device fallback`.
+
+### Phase 12 — Expressive voice with offline system fallback
+
+Closes: Gap B.
+
+Order: add the allowlisted ElevenLabs gateway route; migrate iOS speech synthesis to that route; add `AVSpeechSynthesizer`; compose remote first and system fallback second; verify ASR/TTS interruption and stale-generation behavior.
+
+Exit: provider secrets are absent from release artifacts; cloud success uses ElevenLabs once; offline/quota/error uses Apple TTS once; cancellation and speech-recognition transitions prevent overlapping or stale speech; physical-device voice checks pass.
+
+Task record: `Refactoring/phase-12/TASKS.md`.
+
+Recommended human checkpoint: `feat: add secure voice and Apple TTS fallback`.
+
+### Phase 13 — Cloud-refined stickers with on-device cutout fallback
+
+Closes: Gap C.
+
+Order: preserve deterministic crop/outline rules; add Cloudflare Images foreground segmentation behind the sticker port; implement SAM cutout and accepted Vision fallback; compose cloud refinement first and local fallback second; retain BiRefNet only in explicit development comparison configuration.
+
+Exit: alpha/crop/outline contracts and failure cascades pass; quality fixtures cover difficult edges; raw-image save still succeeds when all cutouts fail; release composition cannot call BiRefNet or a developer Mac; physical-device save/collection checks pass online and offline.
+
+Task record: `Refactoring/phase-13/TASKS.md`.
+
+Recommended human checkpoint: `feat: add cloud and on-device sticker cascade`.
+
+### Phase 14 — Collection discovery
+
+Closes: Gap D.
+
+Order: characterize current collection state; add deterministic search across name and description; add approved sort/filter behavior; preserve SwiftData and file-image lifecycle.
+
+Exit: search, clear, empty, deletion, persistence and restart tests pass; no persistence migration or image leak occurs; UI and physical-device collection checks pass.
+
+Task record: `Refactoring/phase-14/TASKS.md`.
+
+Recommended human checkpoint: `feat: add collection search and filtering`.
+
+### Phase 15 — Entry, onboarding and supported-device policy
+
+Closes: Gap E and Gap F.
+
+Order: record product decisions for initial tab, onboarding persistence, iPad support and orientation before code; test selected behavior; remove deprecated full-screen reliance only when replacement behavior is proven.
+
+Exit: supported-device and orientation configuration matches tests and documentation; onboarding/entry behavior is deterministic; layouts pass selected iPhone/iPad size classes; no unsupported platform claim remains.
+
+Task record: `Refactoring/phase-15/TASKS.md`.
+
+Recommended human checkpoint: `feat: finalize entry and device support policy`.
+
+### Phase 16 — Accessibility and localization readiness
+
+Closes: Gap I.
+
+Order: audit semantics and strings; add VoiceOver labels/focus, Dynamic Type, Reduce Motion, contrast and text alternatives; extract localizable strings; define locale-aware ASR/TTS behavior without claiming unsupported languages.
+
+Exit: automated accessibility/localization checks and manual VoiceOver/device matrix pass; speech-only information has a text equivalent; supported locales and fallback rules are documented.
+
+Task record: `Refactoring/phase-16/TASKS.md`.
+
+Recommended human checkpoint: `feat: add accessibility and localization readiness`.
+
+### Phase 17 — Production fallback, privacy and legacy-server closure
+
+Completes: remaining Gap G and Gap H acceptance, plus cross-gap release proof.
+
+Order: refresh provider terms/quotas; run contract, abuse, privacy, spend, latency, installed-size, offline and degraded-provider journeys; enforce release composition; classify Mac server, MLX/Qwen, BiRefNet, Gemini, Tavily and direct ElevenLabs paths as retained-development, removed or explicitly deferred using two-source evidence.
+
+Exit: every Gap A–J is closed or explicitly deferred with owner/reason; public build needs no Mac; no production secret or unsafe log exists; cloud quota exhaustion causes fallback and no unapproved charge; full server/gateway/iOS/CI/device gates pass; legacy removal decisions are recoverable and documented.
+
+Task record: `Refactoring/phase-17/TASKS.md`.
+
+Recommended human checkpoint: `chore: complete production gap closure and legacy disposition`.
+
 ### FINAL-T01 — Reconcile `APP_ARCHITECTURE.md` after the entire plan
 
-This is the mandatory last task of the initiative. It may start only after Phases 0–8 and every accepted known-gap task are complete, deferred with a documented owner/reason, or explicitly removed from scope by the user. It must not run in parallel with implementation, cleanup, testing or another documentation task. Completing the Phase 8 documentation snapshot does not satisfy this task.
+This is the mandatory last task of the initiative. It may start only after Phases 0–17 and every accepted known-gap task are complete, deferred with a documented owner/reason, or explicitly removed from scope by the user. It must not run in parallel with implementation, cleanup, testing or another documentation task. Completing the Phase 8 documentation snapshot does not satisfy this task.
 
 Checklist:
 
@@ -1663,7 +1808,7 @@ Acceptance evidence:
 - repository status contains only intentional documentation changes awaiting the user's decision;
 - the recommended commit message is `docs: reconcile final app architecture and replication guide`.
 
-## 11. Pull-request and commit strategy
+## 12. Pull-request and commit strategy
 
 The following are **recommendations for the user/human maintainer**. The AI/executor prepares and verifies each checkpoint, then recommends the message; it never runs the commit itself. Every phase requires at least one user-created commit, and additional task-level commits are encouraged wherever the verified change is independently reviewable.
 
@@ -1682,12 +1827,20 @@ Recommended sequence/messages:
 11. `chore: remove verified dead code and unused resources in reviewed batches`
 12. `chore: remove obsolete server scripts and dependency entries`
 13. `chore: finish folder migration, docs and CI`
-14. Separate `fix:`/`feat:` changes for each known gap.
-15. `docs: reconcile final app architecture and replication guide`
+14. `fix: close safety and segmentation fallback gaps`
+15. `feat: establish secure Cloudflare gateway boundary`
+16. `feat: add cloud Qwen with on-device fallback`
+17. `feat: add secure voice and Apple TTS fallback`
+18. `feat: add cloud and on-device sticker cascade`
+19. `feat: add collection search and filtering`
+20. `feat: finalize entry and device support policy`
+21. `feat: add accessibility and localization readiness`
+22. `chore: complete production gap closure and legacy disposition`
+23. `docs: reconcile final app architecture and replication guide`
 
 Each recommended commit scope must compile and keep the relevant suite green before it is presented to the user. After the user creates it, verify its actual scope and rerun the required lightweight checks. Avoid a single “big bang” folder rewrite because it prevents useful review and makes regressions difficult to locate.
 
-## 12. CI quality gates
+## 13. CI quality gates
 
 Required before merging refactoring work:
 
@@ -1714,7 +1867,7 @@ Nightly or manually triggered suites may include:
 - UI journey tests on a supported simulator where possible;
 - physical-device AR/ASR/Foundation Models checklist.
 
-## 13. Performance budgets to protect practicality
+## 14. Performance budgets to protect practicality
 
 Record baseline device/model before enforcing exact numbers. Initial proposed budgets:
 
@@ -1730,12 +1883,12 @@ Record baseline device/model before enforcing exact numbers. Initial proposed bu
 
 These are proposed guardrails, not claims about current performance. Measure current behavior and adjust with documented product approval rather than silently relaxing them.
 
-## 14. Definition of done for the complete initiative
+## 15. Definition of done for the complete initiative
 
 The initiative is complete only when:
 
 - the baseline and final architecture are reproducible from Git;
-- all Phase 0–8 exit gates pass;
+- all Phase 0–17 exit gates pass;
 - the scorecard in Section 3 has evidence for at least 8/10 in all six aspects;
 - `ScanViewModel` is a presentation ViewModel rather than the application container;
 - iOS and server safety/risk policies are deterministic and heavily tested;
@@ -1753,10 +1906,10 @@ The initiative is complete only when:
 - execution evidence confirms the AI/executor only recommended commit checkpoints/messages and never created commits itself;
 - `APP_ARCHITECTURE.md`, README claims and runtime behavior agree;
 - mandatory task `FINAL-T01` was completed only after all accepted implementation and known-gap work, with its evidence and final plan-gap review recorded;
-- known gaps A–I are either closed with tests or explicitly accepted/deferred by product scope with an owner and reason;
+- known gaps A–J are either closed with tests or explicitly accepted/deferred by product scope with an owner and reason;
 - physical-device smoke tests pass for camera, AR, segmentation, ASR, TTS, Foundation Models, provider fallback and saving.
 
-## 15. Stop conditions and escalation rules
+## 16. Stop conditions and escalation rules
 
 A contributor must stop and request a decision when:
 
@@ -1779,7 +1932,7 @@ A contributor must stop and request a decision when:
 
 When stopped, mark `STATE.md`, the phase and the task as blocked; document the evidence, exact stopping point, working-tree state, options, compatibility impact and recommended decision; then ask the user. Do not run another task while awaiting the answer. After the answer, record it in `DECISIONS.md`, update the plan/task if necessary, revalidate repository state and baseline tests, document the resume, and continue the same task. Do not guess through destructive, privacy-sensitive, contract-breaking or intent-changing ambiguity.
 
-## 16. First execution checklist
+## 17. First execution checklist
 
 When implementation is authorized, begin in this order:
 

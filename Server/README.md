@@ -1,243 +1,110 @@
-# Kida Mac VLM Server
+# Kida local Mac server
 
-This local server lets the iPhone app use your Mac as the object-understanding box:
+The Python server provides local visual understanding, kid-safe fact retrieval, and optional sticker generation for the iOS app.
 
 ```text
-iPhone full frame + focus hint -> Mac VLM eyes + local/Tavily RAG -> ObjectIntelligenceCard + facts -> iPhone FoundationModels
+iPhone frame + detector hint
+  -> optional VLM subprocess, otherwise heuristic card
+  -> local facts, optionally Tavily enrichment
+  -> ObjectIntelligenceCard + retrieved facts + suggested questions
 ```
 
-The server runs with Python standard library only. It returns Mac-side RAG facts immediately. If `KIDA_FASTVLM_COMMAND` is set, it calls that command for Apple FastVLM-style vision output.
+Base startup and heuristic/local-fact behavior use the Python standard library. Optional profiles add tests, MLX/SmolVLM/FastVLM, or BiRefNet sticker dependencies.
 
-## Run
+## Base server
 
 ```sh
-python3 Server/kida_vlm_server.py --host 0.0.0.0 --port 8787 --token local-dev-token
+python3 Server/kida_vlm_server.py \
+  --host 0.0.0.0 \
+  --port 8787 \
+  --token local-dev-token
 ```
 
-Find your Mac's local IP:
-
-```sh
-ipconfig getifaddr en0
-```
-
-Then add this to `Supporting/Secrets.xcconfig`:
+Configure the iOS app in ignored `Supporting/Secrets.xcconfig`:
 
 ```xcconfig
 VLM_SERVER_URL = http:/$()/YOUR_MAC_IP:8787
 VLM_SERVER_TOKEN = local-dev-token
-VLM_SERVER_TIMEOUT = 5
+VLM_SERVER_TIMEOUT = 30
 ```
 
-The `/$()/` piece is intentional. Plain `http://` is parsed as a comment in
-`.xcconfig` files, which turns the URL into `http:`.
+`/$()/` preserves `//` inside xcconfig syntax. The server URL may also be HTTPS through a tunnel. This token is prototype shared-secret protection, not production authentication.
 
-If `VLM_SERVER_URL` is not set or the server fails, the iPhone app uses local facts without cloud VLM fallback.
-
-## Health Check
+## Health and routes
 
 ```sh
 curl http://127.0.0.1:8787/health
 ```
 
-Expected:
+Routes:
 
-```json
-{"ok": true, "fastVLMConfigured": false, "facts": 11, "tavilyConfigured": false}
-```
+- `GET /health`
+- `POST /object/understand`
+- `POST /object/retrieve`
+- `POST /object/sticker`
 
-## Tavily fact enrichment (optional)
+The three POST routes require the configured bearer or `X-Kida-Token` value. Shared request/response contracts are in `Contracts/Fixtures` and executable tests are in `Server/tests`.
 
-Qwen should focus on being the eyes: label, visible color/shape/material, readable text,
-and visible brand. The server can then enrich the object once at scan time with kid-safe
-web facts from Tavily. Keep the Tavily key on the Mac/server, not in the iOS app:
+## Tavily enrichment
 
-```sh
-export TAVILY_API_KEY=tvly-YOUR_KEY
-bash Server/run_mlx_server.sh
-```
-
-Or put it in a local secret file that is loaded by the launcher:
+Copy the safe template and fill an ignored file:
 
 ```sh
 cp Server/.env.example Server/.env
-# edit Server/.env and set TAVILY_API_KEY
-bash Server/run_mlx_server.sh
 ```
 
-`Server/.env`, `Server/.env.local`, and `Server/secrets.env` are gitignored.
-For convenience, the launcher also reads `TAVILY_API_KEY` from
-`Supporting/Secrets.xcconfig` if you already keep dev secrets there, but the iOS app
-does not need this key.
+`KIDA_TAVILY_API_KEY` takes precedence over legacy `TAVILY_API_KEY`. `KIDA_TAVILY_TIMEOUT` and `KIDA_TAVILY_CACHE_TTL` are optional. High-risk cards skip optional remote enrichment. Do not put a Tavily key in iOS configuration for production.
 
-When configured, `/object/understand` merges Tavily facts with local facts and the response
-`source` includes `+tavily`. Dangerous objects skip Tavily enrichment and stay on local
-safety facts.
+## MLX, SmolVLM, and FastVLM profiles
 
-## Sticker tier (BiRefNet, optional)
-
-`POST /object/sticker` turns a photo into a clean die-cut sticker (transparent PNG + white
-outline) using BiRefNet automatic matting — the "better when home" tier. It's off by default
-so the base server stays dependency-free. Enable it:
+MLX/Qwen default:
 
 ```sh
-.venv/bin/python -m pip install -r Server/requirements-sticker.txt   # rembg + onnxruntime
-```
-
-Model is chosen via `KIDA_STICKER_MODEL` (default `birefnet-general-lite` for ~1-2 s;
-use `birefnet-general` for best quality but ~10 s+). Request/response:
-
-The server warms the sticker backend in the background on startup so the first Save does
-not pay the model-load cost. Set `KIDA_STICKER_WARMUP=0` to disable this.
-
-```jsonc
-// POST /object/sticker   { "image": { "mimeType": "image/jpeg", "data": "<base64>" } }
-// -> { "sticker": { "mimeType": "image/png", "data": "<base64>" }, "width": W, "height": H }
-```
-
-The iOS `StickerService` calls this when the Mac is reachable and falls back to on-device
-SAM 2 otherwise. `/health` reports `stickerBackend: true|false`.
-
-## FastVLM Hook
-
-Point `KIDA_FASTVLM_COMMAND` at a command that accepts an image and prompt file, then prints JSON for `ObjectIntelligenceCard`.
-
-For a project-local MLX setup:
-
-```sh
-cd /Users/andrian/Work/Apple/kida
 python3 -m venv .venv
 .venv/bin/python -m pip install -r Server/requirements-mlx.txt
 bash Server/run_mlx_server.sh
 ```
 
-By default the launcher uses `mlx-community/Qwen3-VL-4B-Instruct-3bit` for
-stronger object-card accuracy while still fitting on Apple Silicon. Set
-`KIDA_MLX_VLM_MODEL=mlx-community/Qwen2.5-VL-3B-Instruct-4bit` to run the older
-Qwen2.5 path.
-To use an exported Apple FastVLM model instead:
-
-```sh
-bash Server/download_fastvlm_model.sh 0.5b
-KIDA_MLX_PYTHON=.venv-fastvlm/bin/python KIDA_MLX_VLM_MODEL=Server/fastvlm-0.5b KIDA_VLM_SOURCE=apple-fastvlm bash Server/run_mlx_server.sh
-```
-
-After the patched FastVLM environment is installed, the shorter launcher is:
-
-```sh
-bash Server/run_fastvlm_server.sh
-```
-
-To try SmolVLM through the same server:
+SmolVLM:
 
 ```sh
 .venv/bin/python -m pip install -r Server/requirements-smolvlm.txt
 bash Server/run_smolvlm_server.sh
 ```
 
-The default SmolVLM launcher uses `mlx-community/SmolVLM2-500M-Video-Instruct-mlx`.
-It is lighter than the bigger VLMs, but it benefits a lot from the detector hint
-and the focus region.
-
-Example shape:
+Apple FastVLM export:
 
 ```sh
-export KIDA_FASTVLM_COMMAND='.venv/bin/python Server/mlx_vlm_runner.py --model /path/to/exported-fastvlm --image {image} --prompt-file {prompt}'
-python3 Server/kida_vlm_server.py --host 0.0.0.0 --port 8787 --token local-dev-token
+bash Server/download_fastvlm_model.sh 0.5b
+bash Server/run_fastvlm_server.sh
 ```
 
-The command should print either:
+Launchers configure `KIDA_FASTVLM_COMMAND`, model/source labels, and timeouts before entering the same package composition root. `Server/kida_vlm_server.py` remains a compatibility launcher.
 
-```json
-{
-  "primaryLabel": "bottle",
-  "characterName": "Sip Scout",
-  "confidence": 0.82,
-  "visualSummary": "blue plastic bottle with a cap",
-  "colors": ["blue"],
-  "material": "plastic",
-  "shape": "tall cylinder",
-  "readableText": [],
-  "likelyUses": ["holding drinks"],
-  "safetyNotes": ["do not drink unknown liquids"],
-  "riskLevel": "none",
-  "riskReason": null,
-  "uncertainty": "low"
-}
+## Optional sticker backend
+
+CPU profile:
+
+```sh
+.venv/bin/python -m pip install -r Server/requirements-sticker.txt
 ```
 
-or:
+GPU profile uses `Server/requirements-sticker-gpu.txt`. `KIDA_STICKER_MODEL` defaults to `birefnet-general-lite`; `KIDA_STICKER_WARMUP=0` disables background warmup. The iOS client returns to raw-image saving if this endpoint is unavailable. It does not currently fall back to on-device sticker generation.
 
-```json
-{
-  "objectIntelligence": {
-    "primaryLabel": "bottle",
-    "characterName": "Sip Scout",
-    "confidence": 0.82,
-    "visualSummary": "blue plastic bottle with a cap",
-    "colors": ["blue"],
-    "material": "plastic",
-    "shape": "tall cylinder",
-    "readableText": [],
-    "likelyUses": ["holding drinks"],
-    "safetyNotes": ["do not drink unknown liquids"],
-    "riskLevel": "none",
-    "riskReason": null,
-    "uncertainty": "low"
-  }
-}
+## Verification
+
+From repository root:
+
+```sh
+python3 -m venv .venv-test
+.venv-test/bin/python -m pip install -r Server/requirements-dev.txt
+.venv-test/bin/python -m pytest Server/tests -q \
+  --cov=Server/kida_server --cov-branch --cov-report=term-missing
+.venv-test/bin/python -m ruff check --select E4,E7,E9,F Server
 ```
 
-## Endpoint
+Current deterministic baseline is 192 tests with at least 80% branch-aware package coverage. See `TESTING.md` for full client/server gates.
 
-`POST /object/understand`
+## Production boundary
 
-Input:
-
-```json
-{
-  "image": {
-    "mimeType": "image/jpeg",
-    "data": "base64..."
-  },
-  "detector": {
-    "label": "bottle",
-    "confidence": 0.42,
-    "alternatives": ["cup"],
-    "visualContext": "Detected object: bottle"
-  }
-}
-```
-
-Output:
-
-```json
-{
-  "objectIntelligence": {
-    "primaryLabel": "bottle",
-    "characterName": "Sip Scout",
-    "confidence": 0.42,
-    "visualSummary": "The local detector thinks this is a bottle.",
-    "colors": [],
-    "material": null,
-    "shape": null,
-    "readableText": [],
-    "likelyUses": [],
-    "safetyNotes": [],
-    "riskLevel": "none",
-    "riskReason": null,
-    "uncertainty": "high"
-  },
-  "retrievedFacts": {
-    "label": "bottle",
-    "facts": ["Bottles hold liquids so people can carry drinks."],
-    "safetyNotes": ["Do not suggest drinking unknown liquids."]
-  },
-  "suggestedQuestions": ["Why do you have a cap?"],
-  "source": "heuristic"
-}
-```
-
-`riskLevel` is `none`, `contextual`, or `high`. Only validated `high` risk
-forces the cautious personality and angry starting emotion. Contextual objects
-keep their normal character; their safety notes are used when the child asks a
-safety-related question.
+This is LAN/prototype infrastructure. Public deployment still needs TLS termination, authenticated identity, quotas, request/body limits, concurrency/process supervision, durable operational controls, and privacy-reviewed logs. Those items remain Gap H rather than hidden claims.

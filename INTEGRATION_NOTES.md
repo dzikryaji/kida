@@ -1,61 +1,43 @@
-# Integrating VLM + Foundation Model + Sticker onto main
+# Current visual-understanding, conversation, and sticker integration
 
-Branch `integrate/vlm-afm-sticker`, based on `origin/main` (237e4d4).
+This document describes current `current-main` behavior. Historical “staged but not wired” branch instructions were removed because the integrations now compile and are composed by `Kida/App/AppDependencies.swift`.
 
-**Goal:** add the VLM (object understanding), Apple Foundation Model persona, and the sticker
-feature. Morph rig, ASR/TTS, and experimental UI intentionally **stay on main** (excluded).
-Full originals live on branch `andrian/vision-asr-tts`.
+## iOS provider flow
 
-> ⚠️ **Not compile-verified.** This was assembled in an environment with only Command Line
-> Tools (no Xcode.app), so the Swift side was never built. main also uses a **different
-> architecture** than the sandbox (`Kida/` layout, `ScanViewModel`/`ARSessionViewModel`,
-> hand-maintained `kida.xcodeproj` — no XcodeGen). So the Swift files are **staged, not
-> wired**. Finish in Xcode per the checklist below.
+1. `ScanFrameProcessor` captures the selected camera frame and asks `SAM2ObjectSegmenter` for a mask.
+2. `ScanPersonaCoordinator` creates a generic detection hint and calls `CascadingVisualUnderstandingProvider`.
+3. Provider order is `MacVLMClient`, then `GeminiClient`; unavailable providers are skipped, ordinary failures advance, and cancellation stops the cascade.
+4. If no provider result is available, local `ObjectFactStore` facts and the generic `object` identity preserve a usable scan path.
+5. `FoundationPersonaGenerator` applies deterministic risk/personality policy and uses `AppleGroundedChatService` for available Foundation Models conversation.
+6. `ObjectVoice` requests ElevenLabs audio and coordinates playback/mouth animation.
+7. `CollectionSavingUseCase` asks `StickerService` for the optional Mac-generated sticker and saves the raw image when sticker generation returns `nil`.
 
-## ✅ Landed & self-contained (no wiring needed)
-- **`Server/`** — Mac VLM server (`kida_vlm_server.py`, `mlx_vlm_runner.py`) + sticker backend
-  (`sticker_service.py`) + `object_facts.json` + requirements. Pure Python, runs standalone.
-  See `Server/README.md`.
-- **`.gitignore`** — main had none; this protects `Secrets.xcconfig` (API keys), venvs, and
-  model downloads. **Keep it.**
+## iOS configuration
 
-## 🔶 Staged in `Kida/Service/` — need Xcode wiring
-- `ObjectIntelligenceServices.swift` — VLM object understanding: `MacVLMVisualUnderstandingProvider`
-  (dev → your Mac server) + `GeminiVisualUnderstandingProvider` (TestFlight/cloud) in a cascade,
-  plus a local fact store (RAG).
-- `FoundationPersonaGenerator.swift` — Apple Foundation Models persona/chat, with grounding + safety.
-- `StickerService.swift` — die-cut sticker (Apple Vision / SAM2 on-device; optional server tier).
-- `ObjectLabelNormalizer.swift` — helper the fact store needs.
+Copy the safe template:
 
-## Finish in Xcode — checklist
-1. **Add the 4 files to the `kida` target** (no XcodeGen on main — drag in / check target
-   membership). Until added they aren't compiled (so they don't break the build now either).
-2. **Add missing type to `Kida/Models/KidaModels.swift`:**
-   `ObjectIntelligenceCard` — copy from `andrian/vision-asr-tts:Models/KidaModels.swift` (~line 44).
-   It's central to both VLM and AFM.
-3. **Augment existing types** (main's versions lack fields the features use):
-   - `DetectedObject` → add `capturedImage: UIImage?`, `alternatives: [String]`,
-     `visualContext: String?`, `objectIntelligence: ObjectIntelligenceCard?`.
-   - `ChatResponse` → add `grounded: Bool?`, `usedFacts: [String]?`.
-   - `Emotion` → add `case angry`, `case sad` (and handle them in the face factory, or clamp
-     AFM output to main's existing cases).
-4. **Sticker segmenter reconciliation:** `StickerService` calls the sandbox segmenter API
-   (`VisionObjectSegmenter.segment(cgImage:…)`, `SAM2ObjectSegmenter`). main already has its own
-   `Kida/Service/{SAM2,Vision}ObjectSegmenter.swift` — reconcile the API (port the sandbox methods,
-   or adapt `StickerService` to main's signatures).
-5. **Wire into the flow:** main has no `KidaViewModel`. Call
-   `CascadingVisualUnderstandingProvider().makeObjectUnderstanding(for:)` where an object is
-   detected (likely `ScanViewModel` / `ARSessionViewModel`), then feed the resulting card into
-   `FoundationPersonaGenerator`.
-6. **Config:** add Info.plist keys read by the providers — `GeminiAPIKey`, `GeminiModelID`,
-   `VLMServerURL`, `VLMServerToken`, `VLMServerTimeout` — fed from `Secrets.xcconfig` (gitignored).
-   VLM model default is `gemini-2.5-flash`. In dev set `VLM_SERVER_URL` to your Mac's LAN IP; leave
-   it **empty** for TestFlight so it goes straight to Gemini.
-7. **Gemini key security:** the key ships inside the app → restrict it (Generative Language API
-   only + quota/budget) and rotate; enable **billing / paid tier** so images aren't used for
-   training (matters for a kids' app); proxy it for real public distribution.
-8. **Build & verify** — could not be done in this environment.
+```sh
+cp Supporting/Secrets.example.xcconfig Supporting/Secrets.xcconfig
+```
 
-## Reference
-Full original implementations (including the morph rig, ASR/TTS, and UI that deliberately stay on
-main): branch **`andrian/vision-asr-tts`**.
+Supported app values are `GEMINI_API_KEY`, `GEMINI_MODEL_ID`, `ELEVENLABS_API_KEY`, `VLM_SERVER_URL`, `VLM_SERVER_TOKEN`, and `VLM_SERVER_TIMEOUT`. Real values belong only in ignored local configuration. The `https:/$()/host` spelling avoids xcconfig treating `//` as a comment.
+
+Provider secrets embedded in an app bundle are not production-safe. Gap G requires a production proxy before public distribution. Rotate any credential exposed through logs or history.
+
+## Mac server contract
+
+The iOS client uses:
+
+- `GET /health`
+- `POST /object/understand`
+- `POST /object/retrieve`
+- `POST /object/sticker`
+
+Protected routes accept the configured bearer or `X-Kida-Token` value. With no token configured, local prototype routes remain open. Shared request/response examples live in `Contracts/Fixtures`; server setup lives in `Server/README.md`.
+
+## Explicitly unwired gaps
+
+- `HybridObjectSegmenter` exists but live composition uses `SAM2ObjectSegmenter`; Vision fallback is Gap A.
+- no `AVSpeechSynthesizer` fallback exists; Apple TTS is Gap B.
+- sticker generation has no on-device fallback; `targetBox` and `focusPoint` are retained for Gap C.
+- server and direct Gemini/ElevenLabs configuration are prototype integrations, not hardened public infrastructure.

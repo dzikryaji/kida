@@ -154,3 +154,29 @@ Record decisions that change direction, scope, contracts, persistence, supported
 - Evidence: Ruff and 80%-confidence Vulture are empty; Periphery fell from 56 to 18 fully classified false-positive/deferred rows; 192 server tests with 87% branch coverage, 145 Swift tests, two UI tests, and unsigned Debug/Release builds pass; zero confirmed-unused item remains.
 - Consequence: Phase 7 awaits human review and the recommended `refactor: remove confirmed unused code and resources` checkpoint. Phase 8 remains locked. Known gaps retain lower priority and their explicit owners.
 - Authorization boundary: Codex did not stage or commit. Temporary recoverable copies of removed local/binary artifacts are not durable backups.
+
+## D-0018 — Accept Phase 7 checkpoint and authorize Phase 8
+
+- Date: 2026-09-08
+- Status: Accepted
+- Decision: Treat the user's request to finish Phase 8 as Phase 7 review/sign-off after verifying human checkpoint `8c2d57ac5f8823d81493ca2ad9ea152dd769b7dd` (`refactor: remove confirmed unused code and resources`). Authorize Phase 8 to begin only at P8-T01.
+- Evidence: checkpoint is HEAD on `current-main`, authored and committed by Dzikry Aji Santoso; its scope matches Phase 7 cleanup and records; tree/index were clean; exactly one worktree exists.
+- Consequence: Phase 7 is Complete. Phase 8 may migrate folders, mirror tests, reconcile documentation, add CI/secret gates, and produce the scorecard strictly through its ordered tasks. Known product gaps remain lower priority.
+- Authorization boundary: this authorizes Phase 8 execution, not staging or committing by Codex.
+
+## D-0019 — Close Phase 8 technically while retaining the human checkpoint gate
+
+- Date: 2026-09-09
+- Status: Recorded
+- Decision: Treat P8-T01 through P8-T12 as technically complete after the folder/resource migration, mirrored tests, documentation reconciliation, repository tools, CI definition, full regression, ownership audit, scorecard, and Phase 8 architecture snapshot. Do not begin known-gap implementation or `FINAL-T01` until the required human Phase 8 checkpoint is verified.
+- Evidence: 192 server tests with 87% branch coverage, 145 Swift tests, two UI tests, unsigned Debug/Release builds, seven repository-tool tests, correctness Ruff, tracked-secret scanning, project/workflow syntax, repository hygiene, and ownership audit pass. All six quality scores are at least 9.0; zero unclassified confirmed-unused artifact remains.
+- Consequence: Phase 8 awaits review and the recommended `chore: finish folder migration, docs and CI` checkpoint. After verification and first hosted CI result, accepted product gaps may run one at a time. The Phase 8 architecture snapshot does not satisfy mandatory initiative-final reconciliation.
+- Authorization boundary: Codex did not stage or commit. No known-gap implementation is authorized by this record.
+## D-0020 — Approve sequential post-Phase-8 gap-closure roadmap
+
+- Date: 2026-09-09
+- Status: Approved plan-only
+- Decision: Expand accepted Gaps A–J into pending Phases 9–17. Order local safety/segmentation first, establish the Cloudflare security boundary before provider migrations, then migrate Qwen, voice and stickers, close collection/product/platform/accessibility gaps, and finish with production fallback/privacy proof plus evidence-backed legacy-server disposition.
+- Evidence: the maintainer explicitly requested new phases after approving the updated Cloudflare/on-device gap direction. `REFACTORING_TDD_PLAN.md` maps each gap to a numbered phase, and `Refactoring/phase-09/TASKS.md` through `phase-17/TASKS.md` define sequential Red-Green-Refactor work, observable gates, stop conditions, rollback and human checkpoints.
+- Consequence: Phase 8 remains technically complete and awaiting its human checkpoint. None of Phases 9–17 is active or authorized. Phase 9 may start only after the Phase 8 checkpoint and first hosted CI result are verified and `STATE.md` is explicitly advanced to P9-T01. `FINAL-T01` remains the mandatory last task after verified Phase 17 closure.
+- Compatibility boundary: this decision changes planning documentation only. It does not alter production code, current runtime behavior, public contracts, provider configuration, deployment, Git staging or commits.

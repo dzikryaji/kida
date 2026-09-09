@@ -31,7 +31,8 @@ _CACHE = StickerResultCache(max_entries=64)
 
 def _torch_ok() -> bool:
     try:
-        import torch, transformers  # noqa: F401
+        import torch  # noqa: F401
+        import transformers  # noqa: F401
         return True
     except Exception:
         return False

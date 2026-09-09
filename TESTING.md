@@ -1,51 +1,47 @@
-# Kida local verification
+# Kida verification
 
-This is the dependency-light Phase 1 gate for the Python server and iOS client. Run it from the repository root. It does not require MLX, Pillow, Core ML inference, camera/microphone permission, service credentials, or public-network access. The server API tests bind only to an ephemeral `127.0.0.1` port, and iOS provider tests inject fakes.
+Run commands from repository root. Tests use fakes and shared fixtures; they do not require provider credentials, model downloads, or public-network access. Server HTTP tests bind ephemeral `127.0.0.1` ports.
 
 ## Prerequisites
 
-- macOS with the repository's supported Xcode and an available iOS Simulator runtime.
-- Python 3.9 or newer.
-- The tracked project name is exactly `kida.xcodeproj`; do not create a case-variant project.
+- macOS with Xcode and an installed iOS Simulator runtime
+- Python 3.9 or newer
+- exact project path `kida.xcodeproj`
 
-## 1. Server tests
-
-Create a disposable development environment and install test-only dependencies:
+## Server environment and gates
 
 ```sh
 python3 -m venv .venv-test
 .venv-test/bin/python -m pip install -r Server/requirements-dev.txt
+.venv-test/bin/python -m pytest Server/tests -q \
+  --cov=Server/kida_server --cov-branch --cov-report=term-missing
+.venv-test/bin/python -m ruff check --select E4,E7,E9,F Server
 ```
 
-Run the complete server suite:
+Expected current baseline: 192 tests and at least 80% branch-aware package coverage. Optional MLX, SmolVLM, and sticker dependencies are not needed for this deterministic gate.
+The Ruff gate covers import/runtime correctness (`E4`, `E7`, `E9`, and `F`); broader style modernization remains outside this refactoring phase.
+
+## Tracked-secret gate
 
 ```sh
-.venv-test/bin/python -m pytest Server/tests -q
+.venv-test/bin/python -m unittest discover -s Tools/tests -p 'test_*.py'
+.venv-test/bin/python Tools/check_tracked_secrets.py
 ```
 
-Optional coverage report:
+The tool suite also tests compatible-simulator selection. Secret discovery scans only tracked and untracked nonignored files returned by Git; it does not inspect ignored local secret files.
 
-```sh
-.venv-test/bin/python -m pytest Server/tests --cov=Server --cov-report=term-missing
-```
+## Hosted CI
 
-Do not install `requirements-mlx.txt` or `requirements-sticker.txt` for this gate. Those dependencies belong to optional integration tiers, not deterministic tests.
+`.github/workflows/quality.yml` runs the repository/server gates on Ubuntu and the complete iOS scheme plus unsigned Debug/Release builds on macOS. The iOS job copies the safe empty configuration template and dynamically selects the newest available iPhone simulator meeting the iOS 26.5 deployment target.
 
-## 2. Choose an iOS Simulator
-
-List available destinations:
+## Choose simulator
 
 ```sh
 xcodebuild -project kida.xcodeproj -scheme Kida -showdestinations
-```
-
-Copy one available simulator identifier and set it for the current shell:
-
-```sh
 KIDA_TEST_SIMULATOR_ID="PASTE-AVAILABLE-SIMULATOR-ID-HERE"
 ```
 
-## 3. iOS unit and shared-contract tests
+## Complete iOS scheme
 
 ```sh
 xcodebuild \
@@ -53,31 +49,15 @@ xcodebuild \
   -scheme Kida \
   -configuration Debug \
   -destination "platform=iOS Simulator,id=$KIDA_TEST_SIMULATOR_ID" \
-  -derivedDataPath /tmp/KidaUnitDerivedData \
+  -derivedDataPath /tmp/KidaTestsDerivedData \
+  -parallel-testing-enabled NO \
   CODE_SIGNING_ALLOWED=NO \
-  test \
-  -only-testing:KidaTests
+  test
 ```
 
-These tests validate shared JSON fixtures from `Contracts/Fixtures`, deterministic domain policy, scan orchestration, and injected provider boundaries. They must not load production SAM models or contact real HTTP services.
+Expected current baseline: 145 Swift Testing cases and two UI journeys. UI smoke uses test-only launch arguments; it does not request camera permissions or contact providers.
 
-## 4. UI smoke test
-
-```sh
-xcodebuild \
-  -project kida.xcodeproj \
-  -scheme Kida \
-  -configuration Debug \
-  -destination "platform=iOS Simulator,id=$KIDA_TEST_SIMULATOR_ID" \
-  -derivedDataPath /tmp/KidaUIDerivedData \
-  CODE_SIGNING_ALLOWED=NO \
-  test \
-  -only-testing:KidaUITests/KidaLaunchNavigationTests
-```
-
-The smoke test passes a test-only launch argument that skips eager SAM/character preparation, waits for onboarding, and verifies Collection → Scan → Collection navigation. It must not tap the camera, request permissions, or depend on fixed test sleeps. Normal app launches retain eager preparation.
-
-## 5. Unsigned app build
+## Unsigned builds
 
 ```sh
 xcodebuild \
@@ -85,13 +65,22 @@ xcodebuild \
   -scheme Kida \
   -configuration Debug \
   -destination 'generic/platform=iOS' \
-  -derivedDataPath /tmp/KidaBuildDerivedData \
+  -derivedDataPath /tmp/KidaDebugDerivedData \
+  CODE_SIGNING_ALLOWED=NO \
+  build
+
+xcodebuild \
+  -project kida.xcodeproj \
+  -scheme Kida \
+  -configuration Release \
+  -destination 'generic/platform=iOS' \
+  -derivedDataPath /tmp/KidaReleaseDerivedData \
   CODE_SIGNING_ALLOWED=NO \
   build
 ```
 
-## Gate interpretation
+Existing `UIRequiresFullScreen` and SAM/Vision Swift-concurrency warnings are tracked risks, not permission to add warnings.
 
-All four gates must pass before a refactoring phase checkpoint is recommended. Existing Swift concurrency and deployment warnings are recorded in `Refactoring/phase-01/EVIDENCE.md`; new warnings must be investigated rather than silently added to the baseline.
+## Physical-device gate
 
-This gate does not replace physical-device checks for camera/AR placement, speech recognition, audio playback, on-device model performance, local-network service discovery, Gemini, ElevenLabs, Tavily, MLX, or the optional sticker backend. Those checks require explicit configuration and belong to integration/device validation.
+Simulator/CI does not prove camera capture, AR placement, SAM latency, USDZ appearance, microphone/speech permissions, audio playback, local-network reachability, real provider responses, or persistence migration. Run the device checklist in the active phase whenever changed paths affect those capabilities.

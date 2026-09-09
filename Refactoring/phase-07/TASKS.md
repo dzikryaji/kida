@@ -2,9 +2,9 @@
 
 ## Phase status
 
-- Status: Technical work complete; awaiting human checkpoint
+- Status: Complete
 - Goal: leave zero confirmed-unused production declarations, files, resources, configuration, schema fields, routes, scripts, dependencies, tests, or repository artifacts while protecting dynamic, persisted, optional, documented, and public compatibility behavior.
-- Active task: None.
+- Active task: None. Human checkpoint `8c2d57a` verified.
 - Previous-phase gate: Phase 6 checkpoint `9c0cde9`, 192 server tests, 89% package coverage, complete iOS scheme, unsigned build, architecture update, and package audit verified.
 - Execution: tasks run in listed order. No phase, task, agent, worktree, or repository implementation stream may run in parallel.
 
@@ -163,7 +163,7 @@
 - [x] Clean-environment server profiles and all applicable launchers pass where feasible; optional large ML installs are ownership-verified and documented.
 - [x] Complete server/contracts/iOS, Debug/Release builds, resource and applicable physical-device decision pass.
 - [x] Interim architecture, phase summary, gap review, rollback, and Phase 8 recommendations are complete.
-- [ ] At least one human-created Phase 7 commit is verified.
+- [x] At least one human-created Phase 7 commit is verified: `8c2d57a`.
 
 ## Commit policy
 

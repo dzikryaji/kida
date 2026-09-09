@@ -4,7 +4,7 @@
 
 ## 1. Snapshot and source of truth
 
-This guide describes the repository as reconciled through the **Phase 7 technical gate on 2026-09-08** on branch **`current-main`**. Phase 7 still awaits its human-created checkpoint commit; the mandatory initiative-final reconciliation remains required after Phase 8 and the approved gap work.
+This guide describes the repository as reconciled through the **Phase 8 technical gate on 2026-09-09** on branch **`current-main`**. Phase 8 awaits its human-created checkpoint commit. This is the required Phase 8 snapshot; the separate initiative-final reconciliation remains required after every accepted known gap is closed, explicitly deferred with an owner/reason, or removed from scope.
 
 - Repository: `/Users/dzikryaji/Documents/code/Swift/Kida`
 - Branch created for this snapshot: `current-main`
@@ -17,12 +17,13 @@ This guide describes the repository as reconciled through the **Phase 7 technica
 - Phase 4 checkpoint: `56ca018` (`refactor: extract scan workflow coordinators`) verified; the signed current source launched on an iPhone 26.6.1 and the user confirmed the complete physical scan/chat/save checklist passed
 - Phase 5 checkpoint: `dbf5da0` (`refactor: simplify AR and presentation structure`) verified; server, complete iOS, unsigned-build, and physical-device gates passed
 - Phase 6 checkpoint: `9c0cde9` (`refactor: modularize Python server`) verified
-- Phase 7 technical gate: 192 Python tests, 87% branch-aware package coverage, 145 Swift tests, two UI tests, unsigned Debug/Release builds, analyzers, resources, compatibility, and repository hygiene passed; human checkpoint pending
+- Phase 7 checkpoint: `8c2d57a` (`refactor: remove confirmed unused code and resources`) verified
+- Phase 8 technical gate: capability-based production/test folders, current project/integration/contributor docs, tracked-secret tooling, CI workflow, 192 Python tests at 87% branch-aware package coverage, 145 Swift tests, two UI tests, and unsigned Debug/Release builds passed; human checkpoint pending
 - Xcode used to verify the app: Xcode 26.6, build 17F113
 - Verification: unsigned Debug build for a generic iOS device succeeded with the iPhoneOS 26.5 SDK
 - Important provenance: the initial audit observed pre-existing uncommitted app changes. Before the accepted baseline was created, the user directed that unrelated app changes be restored. Commit `ba775da` adds only this guide and `REFACTORING_TDD_PLAN.md`; its production source tree therefore matches parent `ecd14bc`. Claims originating from the earlier live-tree audit must be reverified against this reproducible baseline during characterization and the mandatory final architecture reconciliation.
 
-The code is the final authority when this document and implementation differ. `README.md` is primarily an exploration/design log. `INTEGRATION_NOTES.md` is historical integration guidance and is partially stale because the staged AI types and wiring described there are now present in the live target.
+The code is the final authority when this document and implementation differ. `README.md`, `INTEGRATION_NOTES.md`, `TESTING.md`, `Server/README.md`, and `CONTRIBUTING.md` were reconciled with this Phase 8 snapshot.
 
 ## 2. Product definition
 
@@ -86,9 +87,9 @@ Architecturally, this is a single iOS application target plus an optional, indep
 | Speech synthesis | ElevenLabs REST API | Stable per-object voice; MP3 playback through `AVAudioPlayer` |
 | Sticker generation | BiRefNet through rembg/ONNX or PyTorch | Optional Mac endpoint, transparent cutout + white outline |
 | Assets | USDZ + asset catalogs | Face parts, accessories, app icon, and splash image |
-| Build/test | Xcode project, filesystem-synchronized groups, Swift Testing, XCTest/XCUITest | `Kida`, `KidaTests`, and `KidaUITests`; no package manager dependencies |
+| Build/test | Xcode project, filesystem-synchronized groups, Swift Testing, XCTest/XCUITest, GitHub Actions | `Kida`, `KidaTests`, and `KidaUITests`; no package manager dependencies; complete scheme plus unsigned Debug/Release CI |
 | Server | Python 3 package + standard HTTP server | `kida_server` contains API, services, domain, adapters, configuration, composition, and safe diagnostics; `ThreadingHTTPServer` remains the transport |
-| Server tests | pytest, pytest-cov + shared JSON fixtures | 192 pure, adapter, contract, composition, and patched ephemeral-loopback API cases; optional ML/sticker packages are not required |
+| Server tests | pytest, pytest-cov, Ruff + shared JSON fixtures | 192 pure, adapter, contract, composition, and patched ephemeral-loopback API cases; 80% branch-coverage floor and correctness lint; optional ML/sticker packages are not required |
 
 There are no Swift Package Manager packages, CocoaPods, or Carthage dependencies. The Swift target uses Apple frameworks and direct HTTP calls to external APIs.
 
@@ -133,65 +134,29 @@ Real AR, camera, microphone, Apple Foundation Models, local-network access, and 
 
 ```text
 Kida/
-├── KidaApp.swift                  App entry and SwiftData container
-├── AR/
-│   ├── ARViewContainer.swift      SwiftUI ↔ RealityKit bridge and scan tap
-│   ├── CharacterSceneController.swift  RealityKit scene lifecycle behind opaque IDs
-│   ├── CharacterContainerFactory.swift  Stable billboard container and named attachment graph
-│   ├── CharacterFaceFactory.swift  Base face, expressions, blinking and accessories
-│   ├── CharacterBubbleFactory.swift  Bubble mesh, material, layout and animation
-│   └── Model/*.usdz               Face parts and personality accessories
+├── App/                           Entry, root navigation, UI-smoke composition, dependency graph
 ├── Domain/
-│   ├── Models/ObjectIntelligenceCard.swift  Object-card contract and sanitation
-│   ├── Models/PersonaModels.swift Persona, emotion and voice contracts
-│   ├── Models/ConversationModels.swift Chat request/response contracts
-│   └── Policy/*.swift             Pure label, risk, personality, persona and safety policy
-├── Application/
-│   ├── AppDependencies.swift     App composition and scan dependency graph
-│   ├── Scan/                     Session, frame, placement, thinking and persona coordination
-│   ├── Conversation/             Conversation coordinator, facts, validation and grounded-chat port
-│   ├── Persistence/              Collection-saving use case plus image/item ports
-│   ├── VisualUnderstanding/      Cascade, facts, DTOs, provider port
-│   └── Voice/                    Synthesis and playback ports
-├── Infrastructure/
-│   ├── AI/                       Apple grounded chat and Foundation Models tool
-│   ├── Audio/                    AVAudioPlayer/session adapter
-│   ├── Image/                    Captured-image and JPEG adapters
-│   ├── Network/                  Mac, Gemini, ElevenLabs, HTTP DTO/config adapters
-│   └── Persistence/              SwiftData and filesystem adapters
-├── Model/
-│   └── ScanViewState.swift       Typed presentation phase/event/state reducer
-├── Models/
-│   ├── KidaModels.swift           Detection/segmentation contracts and coordinate math
-│   ├── ScannedItem.swift          SwiftData entity
-│   └── SAM2_*.mlpackage           Three-stage Core ML SAM 2 models
-├── Service/
-│   ├── ARPlacementService.swift   Raycast/fallback placement
-│   ├── SAM2ObjectSegmenter.swift  SAM runtime and hybrid wrapper
-│   ├── VisionObjectSegmenter.swift Vision fallback implementation
-│   ├── HTTPTransport.swift        Typed URLSession transport boundary
-│   ├── FoundationPersonaGenerator.swift Compatibility facade over grounded chat
-│   ├── ScanTiming.swift            Injectable clock and phrase choice
-│   ├── ObjectVoice.swift          Compatibility coordinator for synthesis/playback
-│   ├── ObjectPersonality.swift    Compatibility delegates and AR bridges
-│   ├── StickerService.swift       Focused Mac sticker HTTP client
-│   ├── SpeechRecognitionService.swift Apple ASR lifecycle
-│   └── supporting factories/loggers/normalizers
+│   ├── Models/                    Object card, persona, chat, segmentation, persistence models
+│   ├── Policy/                    Pure label, risk, personality, persona and safety policy
+│   └── Ports/                     Grounded chat, scanned-item, synthesis and playback contracts
 ├── Features/
-│   ├── Scan/Components/           Camera, status, message, confirmation and toolbar views
-│   └── Collection/
-│       ├── CollectionScene.swift  SwiftData composition edge
-│       ├── CollectionView.swift   Repository-free collection composition
-│       └── Components/            Header, empty state, grid, cards, detail and delete overlay
-├── View/
-│   ├── RootView.swift             Splash/onboarding/main state machine
-│   ├── ContentView.swift          Scan/Collection tabs
-│   ├── ScanView.swift             Scan feature composition and ephemeral UI state
-│   └── confirmation/onboarding views
-├── ViewModel/
-│   ├── ScanViewModel.swift        Presentation state, UI intents and effect mapping
-│   └── CollectionViewModel.swift  Collection presentation logic
-└── Assets.xcassets/               App icon, splash and accent color
+│   ├── Scan/                      View/ViewModel/state, scan/chat/save coordinators and components
+│   └── Collection/                Scene, view, ViewModel and focused components
+├── Infrastructure/
+│   ├── AR/                        RealityKit bridge, placement, scene and focused factories
+│   ├── Audio/                     ElevenLabs, Apple ASR, voice coordination and playback
+│   ├── Conversation/              Apple grounded chat, response validation and fact tool
+│   ├── Diagnostics/               Bounded AI debug logging
+│   ├── Image/                     Captured-image and JPEG adapters
+│   ├── Intelligence/              Mac/Gemini provider cascade, facts and configuration
+│   ├── Networking/                Typed URLSession transport
+│   ├── Persistence/               SwiftData and filesystem adapters
+│   ├── Segmentation/              SAM 2, optional hybrid policy and Vision implementation
+│   └── Sticker/                   Optional Mac sticker HTTP client
+└── Resources/
+    ├── Assets.xcassets            App icon, splash and accent color
+    ├── ARModels/*.usdz            Face parts and personality accessories
+    └── CoreMLModels/SAM2_*.mlpackage  Three-stage Core ML SAM 2 models
 
 Server/
 ├── kida_vlm_server.py             15-line compatibility alias and executable CLI
@@ -217,7 +182,7 @@ Server/
 │   └── adapters/                   VLM, MLX, heuristic, facts, Tavily and sticker implementations
 ├── object_facts.json              Server-side curated facts
 ├── tests/                         pytest unit, boundary, adapter, HTTP and shared-contract suites
-├── requirements-dev.txt           Test-only pytest/coverage dependencies
+├── requirements-dev.txt           pytest, coverage and Ruff gate dependencies
 ├── run_*_server.sh                Qwen/FastVLM/SmolVLM launch profiles
 └── requirements-*.txt             Optional ML/sticker dependency sets
 
@@ -226,15 +191,37 @@ Supporting/
 ├── Secrets.example.xcconfig       Safe setup template
 └── Secrets.xcconfig               Local secret values; intentionally gitignored
 
-docs/                              Static promotional webpage/assets
-README.md                          Team exploration and design decisions
-INTEGRATION_NOTES.md               Historical integration notes
+KidaTests/                         App/Domain/Features/Infrastructure/Contract/TestSupport mirror
+KidaUITests/                       Permission-independent launch/navigation smoke journeys
 Contracts/Fixtures/                Fictional shared client/server JSON contracts
-KidaTests/                         Swift domain, contract and orchestration tests
-KidaUITests/                       Permission-independent launch/navigation smoke test
-TESTING.md                         Reproducible local Phase 1 verification gate
-Refactoring/                       Sequential execution state, evidence and audits
+.github/workflows/quality.yml      Server/repository and complete iOS CI gates
+Tools/                             Tracked-secret and simulator-selection tools with unit tests
+docs/                              Static promotional webpage/assets
+README.md                          Current product, architecture and setup overview
+INTEGRATION_NOTES.md               Current client/server composition and fallback truth
+TESTING.md                         Reproducible complete verification gate
+CONTRIBUTING.md                    TDD, ownership, safety and human-commit rules
+Refactoring/                       Sequential plan state, evidence, audits and summaries
 ```
+
+### Dependency direction and pattern use
+
+```mermaid
+flowchart TD
+    APP[App composition/lifecycle] --> FEATURE[Feature presentation + coordinators]
+    APP --> INFRA[Infrastructure adapters]
+    FEATURE --> DOMAIN[Domain models, policy + ports]
+    INFRA --> DOMAIN
+    SERVERAPP[Server composition] --> API[HTTP API]
+    SERVERAPP --> ADAPTERS[Server adapters]
+    API --> SERVICES[Application services]
+    SERVICES --> SERVERDOMAIN[Server domain + protocols]
+    ADAPTERS --> SERVERDOMAIN
+```
+
+The Swift client is one compilation module, so folders do not mechanically prohibit a reversed dependency. The enforceable boundary is construction in `AppDependencies`, capability-specific protocols, opaque AR/image references, fake-backed tests, and review/CI rules. The Python package has import-level API/service/domain/adapter ownership and no package-to-legacy dependency.
+
+This is pragmatic MVVM plus ports/adapters. GoF patterns appear only at actual change seams: Strategy for visual/segmentation providers, Adapter for Apple/cloud/server APIs, Repository for SwiftData/files, Factory for RealityKit entities, and Coordinator/Facade for multi-step workflows. There is no framework added merely to claim a pattern.
 
 ## 7. App lifecycle and navigation
 
@@ -482,7 +469,7 @@ Security reality: Gemini and ElevenLabs keys are expanded into the app bundle an
 
 - Product/user-facing name: **Kida**.
 - Swift types and files use UpperCamelCase; members use lowerCamelCase.
-- Layer directories are singular: `Domain`, `Application`, `Infrastructure`, `View`, `ViewModel`, `Service`, `Models`, and `AR`. New external adapters belong under `Infrastructure`; application ports and orchestration belong under `Application`.
+- Top-level client ownership is `App`, `Domain`, `Features`, `Infrastructure`, and `Resources`. New external/platform adapters belong under a named `Infrastructure` capability; deterministic business rules and narrow contracts belong under `Domain`; presentation and application coordination stay with the owning feature.
 - Capability protocols use `-ing`/`-Providing`/`-Servicing`: `ObjectSegmenting`, `PersonaGenerating`, `VisualUnderstandingProviding`, `ARPlacementServicing`.
 - Implementations use descriptive technology prefixes: `SAM2ObjectSegmenter`, `VisionObjectSegmenter`, `MacVLMClient`, `GeminiClient`.
 - Server code uses Python snake_case; HTTP JSON uses Swift-friendly camelCase.
@@ -490,6 +477,19 @@ Security reality: Gemini and ElevenLabs keys are expanded into the app bundle an
 - RealityKit lookup names are stable string contracts (`kida.character`, `face`, `bubble`, named face parts). Treat changes as migrations.
 - Historical casing remains inconsistent in comments/project metadata (`kida`, `Kida`). Avoid adding another target/project or directory that differs only by case.
 - AR factory names describe one responsibility: `CharacterContainerFactory`, `CharacterFaceFactory`, and `CharacterBubbleFactory`. `CharacterSceneController` is the only production scene lifecycle owner.
+
+### Architecture quality assessment
+
+| Aspect | Phase 8 score | Assessment |
+|---|---:|---|
+| Product architecture | 9.3/10 | Named workflows, explicit provider/platform boundaries, deterministic safety, shared contracts, and one composition root; product fallback gaps remain visible. |
+| Folder organization | 9.7/10 | Physical folders now describe capability ownership directly and tests mirror them. |
+| MVVM adherence | 9.0/10 | Views render and emit intents; ViewModels map presentation behavior; coordinators/controllers own long-running work and concrete construction stays at composition edges. |
+| SOLID adherence | 9.4/10 | Narrow semantic ports, dependency inversion, focused adapters, and substitutability tests; no central cross-layer god type remains. |
+| Readability | 9.5/10 | Current docs, feature paths, mirrored tests, and removed history make the app traceable. Eight focused Swift files remain above the 300-line soft limit. |
+| Prototype practicality | 9.3/10 | One app target, dependency-light server, fakes/fixtures, no credentials for tests, and automated gates preserve a low-friction prototype. |
+
+KISS and single responsibility are healthy, not absolute. No file owns the entire app. The largest files stay within one provider, AR factory, segmentation implementation, safety-policy family, or presentation boundary; `AppleGroundedChatService` and `ScanViewModel` are the first split candidates if independent change reasons emerge. Full evidence and every hotspot are recorded in `Refactoring/phase-08/SCORECARD.md` and `Refactoring/phase-08/OWNERSHIP_AUDIT.md`.
 
 ## 17. Replication procedure from zero
 
@@ -510,7 +510,8 @@ To reproduce behavior rather than merely copy screens:
 13. Add optional MLX VLM and BiRefNet dependencies only for the server features you need.
 14. Supply plist permissions and secret/config expansion exactly once.
 15. Recreate the shared fixtures and dependency-light pytest, Swift unit, and UI smoke gates described in `TESTING.md`.
-16. Validate on a physical device across no-key, Mac-only, Gemini-only, offline, denied-permission, segmentation-failure, high-risk and save-without-sticker cases.
+16. Install the development requirements and run the repository-tool tests, tracked-secret scan, correctness lint, branch-aware server coverage gate, complete iOS scheme, and unsigned Debug/Release builds.
+17. Validate on a physical device across no-key, Mac-only, Gemini-only, offline, denied-permission, segmentation-failure, high-risk and save-without-sticker cases.
 
 Minimum behavioral acceptance checklist:
 
@@ -532,19 +533,19 @@ Minimum behavioral acceptance checklist:
 
 These are observations of the current implementation, not hypothetical redesign suggestions:
 
-1. Phase 6 checkpoint `9c0cde9` and the Phase 7 technical gates pass. Phase 7 still needs a human checkpoint. This guide remains an interim initiative snapshot and must be reconciled again after Phase 8 and approved gap work.
-2. The README says SAM has a Vision fallback, but production `AppDependencies` composes SAM only. `HybridObjectSegmenter` must be wired for that claim to be true.
-3. README/server comments describe on-device sticker fallback, but the current client has remote-only sticker generation.
-4. README describes `AVSpeechSynthesizer` fallback, but current TTS is ElevenLabs or silence.
+1. Phase 7 checkpoint `8c2d57a` and the Phase 8 technical gates pass. Phase 8 still needs a human checkpoint. This guide is an interim initiative snapshot and must be reconciled again after accepted gap work is closed or explicitly disposed.
+2. Production `AppDependencies` composes SAM directly. `HybridObjectSegmenter` exists and is tested, but SAM-to-Vision fallback remains unwired Gap A.
+3. The current client has remote-only Mac sticker generation. Cloud/on-device sticker fallback remains Gap C.
+4. Current TTS is direct ElevenLabs or silence. Gateway routing and Apple `AVSpeechSynthesizer` fallback remain Gap B.
 5. Collection search/filter buttons are placeholders; unused dormant search APIs were removed in Phase 7 and Gap D must implement the complete path test-first.
 6. The initial main tab is Collection; confirm whether product intent is to land on Scan.
 7. The app targets both iPhone and iPad while requesting portrait/full-screen behavior; tablet UX and the deprecated `UIRequiresFullScreen` key need review.
-8. Local iOS unit/UI and dependency-light Python gates now exist, but no hosted CI workflow enforces them yet.
+8. `.github/workflows/quality.yml` now defines hosted server/repository and iOS gates. Its syntax and every called command pass locally; the first hosted run cannot occur until the human checkpoint is committed and pushed.
 9. The server uses a development-grade threaded standard-library HTTP stack and in-memory caches. Safe local structured diagnostics now exist, but it has no durable cache, rate limiting, metrics/tracing backend, TLS termination or production process manager.
 10. Direct client-side Gemini and ElevenLabs secrets are unsuitable for a broadly distributed production app.
-11. `INTEGRATION_NOTES.md` still says several AI files are unwired, but the filesystem-synchronized Xcode target now compiles them and `ScanViewModel` calls them.
-12. The duplicate AR factory gap is closed; the remaining 621-line face factory is focused but still large enough to monitor during future changes.
-13. The app is roughly 297 MB in the repository, dominated by Core ML weights and USDZ assets; cloning, app size and device memory/performance should be monitored.
+11. Project/integration/testing/contributor documentation is reconciled at Phase 8. Future behavior, contract, provider-order, configuration, or ownership changes must update it in the same change.
+12. The duplicate AR factory gap is closed; the remaining 620-line face factory is focused but still large enough to monitor. Seven other Swift files exceed the 300-line soft limit and are classified in `Refactoring/phase-08/OWNERSHIP_AUDIT.md`.
+13. The repository is roughly 298 MB, dominated by about 90 MB of Core ML packages and 36 MB of USDZ assets; cloning, installed size, memory, and device performance should be monitored.
 14. The Phase 5 current source builds, installs, and launches on an iPhone 26.6.1. The user confirmed ordinary and blank/low-detail scans, canonical AR visuals/transitions, text/voice chat, cancellation, save/collection/delete, and unavailable-provider behavior.
 15. Onboarding completion is not persisted, despite the earlier guide/acceptance claim that later launches skip it.
 16. Swift 6 migration is blocked by recorded SAM2 model/helper isolation warnings, Vision `CVPixelBuffer` Sendable/await warnings, and `AIDebugLogger` isolation warnings.
@@ -556,14 +557,16 @@ These are observations of the current implementation, not hypothetical redesign 
 At documentation time:
 
 - Xcode discovers three targets (`Kida`, `KidaTests`, `KidaUITests`) and one generated `Kida` scheme.
-- An unsigned Debug build for generic iOS using SDK 26.5 completed with `** BUILD SUCCEEDED **`.
-- The Phase 7 local gate passes 192 Python tests with 87% branch-aware `kida_server` coverage; API/application modules are 99–100% covered and application services are 99–100% covered.
-- The complete iOS scheme, including Swift, shared-contract, and XCUITest targets, exits 0 with parallel testing disabled. The isolated unsigned generic-iOS Debug build also exits 0.
-- Final Phase 7 gates emit only the carried `UIRequiresFullScreen` deprecation, SAM/Vision/logger concurrency warnings, Xcode's no-AppIntents metadata notice, and non-failing LLDB debugger-store diagnostic. None is suppressed.
+- Unsigned generic-device Debug and Release builds both exit 0 using the canonical project path.
+- The Phase 8 local server gate passes 192 Python tests with 87% branch-aware `kida_server` coverage and an enforced 80% floor.
+- The complete iOS scheme passes 147 declared tests: 145 Swift tests and two XCUITest journeys, with zero failures or skips and parallel testing disabled.
+- Final Phase 8 gates emit the carried `UIRequiresFullScreen` deprecation, SAM/Vision/logger concurrency warnings, run-destination diagnostic, and non-failing LLDB debugger-store diagnostic. None is suppressed.
 - Phase 5 establishes one canonical AR production path, reduces `ScanView` from 711 to 216 lines, moves collection repository construction to `CollectionScene`, and adds deterministic Debug-only UI smoke composition.
 - Phase 6 establishes a 3,257-line Python package with no internal import cycle or package-to-legacy dependency. The HTTP handler is 127 lines, composition is 203 lines, and no package file exceeds 248 lines. Twelve top-level compatibility modules remain intentionally because tests, launchers, commands, or documented imports still exercise them.
-- Phase 7 removes confirmed-unused Swift declarations and internal persistence APIs, the 159-line dormant persona factory, 355 lines of obsolete commented implementation, three unreferenced mug image sets, seven stale plist keys, two Python test imports, four tracked Xcode-user files, and local generated artifacts. Final Periphery output contains only 18 classified false-positive/deferred rows, while Ruff and high-confidence Vulture are empty.
-- Repository disk usage is about 297 MB; bundled SAM model content is about 90 MB and AR USDZ models about 36 MB. The three removed image sets reduce the built Debug app by about 8 MB.
+- Phase 7 removes confirmed-unused Swift declarations and internal persistence APIs, the dormant persona factory, obsolete commented implementation, unreferenced image sets, stale plist keys, unused Python test imports, tracked Xcode-user files, and local generated artifacts. Its final Periphery output contains only 18 classified false-positive/deferred rows; high-confidence Vulture is empty.
+- Phase 8 physically aligns all client and test ownership, and its fresh audit finds zero unclassified confirmed-unused artifact. 75/83 Swift production files and all 30 package Python files meet the 300-line soft limit.
+- Seven repository-tool tests, the tracked-secret scan, workflow YAML parse, project plist lint, correctness-focused Ruff rules (`E4`, `E7`, `E9`, `F`), whitespace check, empty index, ignored-tracked check, and single-worktree lock pass. Broader Ruff style modernization reports 76 pre-existing findings and remains outside this structural phase.
+- Repository disk usage is about 298 MB; bundled SAM model content is about 90 MB and AR USDZ models about 36 MB.
 - The structured Python suite collects without Pillow or ML dependencies because Pillow is imported only at the image-processing boundary; follow `TESTING.md` using `Server/requirements-dev.txt`.
 
 When behavior changes, update this guide in the same change—especially the provider order, JSON contracts, persona/risk rules, asset-name mappings, persistence schema, required configuration and known-gap list.

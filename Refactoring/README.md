@@ -7,12 +7,27 @@ This directory records execution of `REFACTORING_TDD_PLAN.md`. The plan remains 
 - Authoritative branch: `current-main`
 - Execution state: [STATE.md](STATE.md)
 - Cross-phase decisions: [DECISIONS.md](DECISIONS.md)
-- Active phase tasks: [phase-07/TASKS.md](phase-07/TASKS.md)
-- Active phase evidence: [phase-07/EVIDENCE.md](phase-07/EVIDENCE.md)
-- Latest technical phase summary: [phase-07/SUMMARY.md](phase-07/SUMMARY.md)
+- Active phase tasks: [phase-08/TASKS.md](phase-08/TASKS.md)
+- Active phase evidence: [phase-08/EVIDENCE.md](phase-08/EVIDENCE.md)
+- Latest technical phase summary: [phase-08/SUMMARY.md](phase-08/SUMMARY.md)
 - Phase 0 read-only inventory: [phase-00/INVENTORY.md](phase-00/INVENTORY.md)
-- Last checkpoint-complete phase summary: [phase-06/SUMMARY.md](phase-06/SUMMARY.md)
-- Phase 6 checkpoint `9c0cde9` is verified. Phase 7 technical work is complete through P7-T12 and awaits the human checkpoint; Phase 8 remains locked.
+- Last checkpoint-complete phase summary: [phase-07/SUMMARY.md](phase-07/SUMMARY.md)
+- Phase 7 checkpoint `8c2d57a` is verified. Phase 8 technical work is complete and awaits its human checkpoint.
+
+## Pending post-Phase-8 roadmap
+
+These records define future work only. They do not authorize implementation or change current Phase 8 state.
+
+- [Phase 9](phase-09/TASKS.md): local question safety and SAM-to-Vision reliability — Gaps A/J.
+- [Phase 10](phase-10/TASKS.md): Cloudflare gateway foundation and security boundary — Gaps G/H foundation.
+- [Phase 11](phase-11/TASKS.md): Cloudflare Qwen primary and on-device understanding fallback — Gap G.
+- [Phase 12](phase-12/TASKS.md): ElevenLabs gateway and Apple TTS fallback — Gap B.
+- [Phase 13](phase-13/TASKS.md): Cloudflare foreground segmentation and SAM/Vision sticker fallback — Gap C.
+- [Phase 14](phase-14/TASKS.md): collection search/filtering — Gap D.
+- [Phase 15](phase-15/TASKS.md): entry, onboarding, device-family and orientation policy — Gaps E/F.
+- [Phase 16](phase-16/TASKS.md): accessibility and localization readiness — Gap I.
+- [Phase 17](phase-17/TASKS.md): production fallback/privacy proof and legacy-server disposition — remaining Gaps G/H.
+- `FINAL-T01`: mandatory architecture reconciliation after verified Phase 17 closure.
 
 ## Execution rules
 
