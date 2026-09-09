@@ -25,3 +25,10 @@ Server/fastvlm-*/
 
 # macOS
 .DS_Store
+
+# Cloudflare Worker local/generated state
+Cloudflare/node_modules/
+Cloudflare/.wrangler/
+Cloudflare/.dev.vars
+Cloudflare/.env
+Cloudflare/coverage/

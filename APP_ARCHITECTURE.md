@@ -4,7 +4,7 @@
 
 ## 1. Snapshot and source of truth
 
-This guide describes the repository as reconciled through the **Phase 9 technical gate on 2026-09-09** on branch **`refactor`**. Phase 9 awaits its human-created checkpoint commit. Gap A (SAM-to-Vision fallback) and Gap J (short-question safety) are technically closed. The separate initiative-final reconciliation remains required after every accepted known gap is closed, explicitly deferred with an owner/reason, or removed from scope.
+This guide describes the repository as reconciled through the **Phase 10 technical gate on 2026-09-09** on branch **`refactor`**. Phase 9 checkpoint `1f67cb2` is verified. Phase 10 adds a provider-disabled Cloudflare gateway/security foundation and awaits its human-created checkpoint. Gaps A/J are closed; Gaps G/H remain open for provider integration and production identity/durable-state proof. The separate initiative-final reconciliation remains required after every accepted known gap is closed, explicitly deferred with an owner/reason, or removed from scope.
 
 - Repository: `/Users/dzikryaji/Documents/code/Swift/Kida`
 - Authoritative branch: `refactor`, renamed by the maintainer from `current-main`
@@ -19,7 +19,8 @@ This guide describes the repository as reconciled through the **Phase 9 technica
 - Phase 6 checkpoint: `9c0cde9` (`refactor: modularize Python server`) verified
 - Phase 7 checkpoint: `8c2d57a` (`refactor: remove confirmed unused code and resources`) verified
 - Phase 8 checkpoint: `f3ae3ab` (`chore: finish folder migration, docs and CI`) and hosted Quality run `34298268174` verified
-- Phase 9 technical gate: question-specific safety, production SAM-to-Vision composition, cancellation hardening, 197 Python tests at 87% branch-aware package coverage, 151 Swift tests, two UI tests, unsigned Debug/Release builds, and physical normal/forced-Vision checks passed; human checkpoint pending
+- Phase 9 checkpoint: `1f67cb2` (`fix: close safety and segmentation fallback gaps`) verified
+- Phase 10 technical gate: provider-disabled Worker contracts, request/identity/spend/logging boundaries, 28 Worker tests, zero npm audit vulnerabilities, 197 Python tests at 87% branch-aware package coverage, 151 Swift tests, two UI tests, and unsigned Debug/Release builds passed; human checkpoint pending
 - Xcode used to verify the app: Xcode 26.6, build 17F113
 - Verification: unsigned Debug build for a generic iOS device succeeded with the iPhoneOS 26.5 SDK
 - Important provenance: the initial audit observed pre-existing uncommitted app changes. Before the accepted baseline was created, the user directed that unrelated app changes be restored. Commit `ba775da` adds only this guide and `REFACTORING_TDD_PLAN.md`; its production source tree therefore matches parent `ecd14bc`. Claims originating from the earlier live-tree audit must be reverified against this reproducible baseline during characterization and the mandatory final architecture reconciliation.
@@ -64,9 +65,11 @@ flowchart LR
     FLOW --> DATA[SwiftData + image files]
     MAC --> STICKER[BiRefNet sticker service]
     STICKER --> DATA
+    FLOW -. not connected in Phase 10 .-> CF[Provider-disabled Cloudflare gateway]
+    CF --> CLOSED[Identity + budget guards fail closed]
 ```
 
-Architecturally, this is a single iOS application target plus an optional, independently run Mac/Python companion service. There is no separate application backend, user account system, sync service, analytics layer, or remote database.
+Architecturally, this is a single iOS application target, an optional independently run Mac/Python companion service, and an isolated Cloudflare Worker project. The Worker is tested but not deployed or connected to iOS; it has no provider/storage/secret binding. There is no user account system, sync service, analytics backend, or remote database.
 
 ## 4. Technology stack
 
@@ -91,6 +94,8 @@ Architecturally, this is a single iOS application target plus an optional, indep
 | Build/test | Xcode project, filesystem-synchronized groups, Swift Testing, XCTest/XCUITest, GitHub Actions | `Kida`, `KidaTests`, and `KidaUITests`; no package manager dependencies; complete scheme plus unsigned Debug/Release CI |
 | Server | Python 3 package + standard HTTP server | `kida_server` contains API, services, domain, adapters, configuration, composition, and safe diagnostics; `ThreadingHTTPServer` remains the transport |
 | Server tests | pytest, pytest-cov, Ruff + shared JSON fixtures | 197 pure, adapter, contract, composition, and patched ephemeral-loopback API cases; 80% branch-coverage floor and correctness lint; optional ML/sticker packages are not required |
+| Cloudflare gateway | TypeScript ES modules + Web APIs + Wrangler | Provider-neutral contract, transport, identity/usage ports, stable errors, safe event schema, provider-disabled composition; no live deployment/bindings |
+| Gateway tests | Vitest + `@cloudflare/vitest-plugin` + Miniflare | 28 local Workers-runtime cases in six files, strict/no-unused type-check, npm audit, and local/preview/production dry bundles |
 
 There are no Swift Package Manager packages, CocoaPods, or Carthage dependencies. The Swift target uses Apple frameworks and direct HTTP calls to external APIs.
 
@@ -195,6 +200,14 @@ Supporting/
 KidaTests/                         App/Domain/Features/Infrastructure/Contract/TestSupport mirror
 KidaUITests/                       Permission-independent launch/navigation smoke journeys
 Contracts/Fixtures/                Fictional shared client/server JSON contracts
+Contracts/contract-version.json    Authoritative cross-runtime contract version metadata
+Cloudflare/
+├── src/                            Contract, transport, identity/usage ports, errors, safe events, composition
+├── test/                           Workers-runtime boundary/security tests and test-only quota fake
+├── wrangler.jsonc                  Binding-free local/preview/production configuration
+├── SECURITY.md                     App Attest, spend and privacy policy
+├── DEPLOYMENT.md                   Dry validation, authorization and rollback runbook
+└── package.json/package-lock.json  Locked test/build toolchain; no runtime dependency
 .github/workflows/quality.yml      Server/repository and complete iOS CI gates
 Tools/                             Tracked-secret and simulator-selection tools with unit tests
 docs/                              Static promotional webpage/assets
@@ -218,9 +231,13 @@ flowchart TD
     API --> SERVICES[Application services]
     SERVICES --> SERVERDOMAIN[Server domain + protocols]
     ADAPTERS --> SERVERDOMAIN
+    WORKER[Cloudflare composition] --> GATEWAY[Gateway transport]
+    GATEWAY --> CONTRACTS[Shared contracts]
+    GATEWAY --> SECURITY[Identity + usage ports]
+    GATEWAY --> PROVIDER[Provider port: disabled]
 ```
 
-The Swift client is one compilation module, so folders do not mechanically prohibit a reversed dependency. The enforceable boundary is construction in `AppDependencies`, capability-specific protocols, opaque AR/image references, fake-backed tests, and review/CI rules. The Python package has import-level API/service/domain/adapter ownership and no package-to-legacy dependency.
+The Swift client is one compilation module, so folders do not mechanically prohibit a reversed dependency. The enforceable boundary is construction in `AppDependencies`, capability-specific protocols, opaque AR/image references, fake-backed tests, and review/CI rules. The Python package has import-level API/service/domain/adapter ownership and no package-to-legacy dependency. The Worker uses constructor-injected identity, usage, logging and provider ports; `index.ts` is a fail-closed composition root.
 
 This is pragmatic MVVM plus ports/adapters. GoF patterns appear only at actual change seams: Strategy for visual/segmentation providers, Adapter for Apple/cloud/server APIs, Repository for SwiftData/files, Factory for RealityKit entities, and Coordinator/Facade for multi-step workflows. There is no framework added merely to claim a pattern.
 
@@ -483,16 +500,16 @@ Security reality: Gemini and ElevenLabs keys are expanded into the app bundle an
 
 ### Architecture quality assessment
 
-| Aspect | Phase 8 score | Assessment |
+| Aspect | Phase 10 score | Assessment |
 |---|---:|---|
-| Product architecture | 9.3/10 | Named workflows, explicit provider/platform boundaries, deterministic safety, shared contracts, and one composition root; product fallback gaps remain visible. |
+| Product architecture | 9.6/10 | Existing named workflows now have a separate provider-neutral gateway boundary; production providers, Apple verification and durable state remain explicit later-phase work. |
 | Folder organization | 9.7/10 | Physical folders now describe capability ownership directly and tests mirror them. |
-| MVVM adherence | 9.0/10 | Views render and emit intents; ViewModels map presentation behavior; coordinators/controllers own long-running work and concrete construction stays at composition edges. |
-| SOLID adherence | 9.4/10 | Narrow semantic ports, dependency inversion, focused adapters, and substitutability tests; no central cross-layer god type remains. |
-| Readability | 9.5/10 | Current docs, feature paths, mirrored tests, and removed history make the app traceable. Eight focused Swift files remain above the 300-line soft limit. |
-| Prototype practicality | 9.3/10 | One app target, dependency-light server, fakes/fixtures, no credentials for tests, and automated gates preserve a low-friction prototype. |
+| MVVM adherence | 9.1/10 | iOS views/ViewModels/coordinators remain unchanged; remote infrastructure was added outside presentation with no UI/provider leakage. |
+| SOLID adherence | 9.7/10 | Worker identity, usage, logging and dispatch are narrow injected ports; transport and schema concerns are separated and fail-closed fakes prove substitution. |
+| Readability | 9.6/10 | Worker production files stay below 200 lines, tests mirror responsibilities, and security/deployment contracts are explicit. Existing Swift hotspots remain monitored. |
+| Prototype practicality | 9.6/10 | Local Worker tests need no account/credentials/network inference, the runtime has no application dependency, and existing iOS/Python paths are untouched. |
 
-KISS and single responsibility are healthy, not absolute. No file owns the entire app. The largest files stay within one provider, AR factory, segmentation implementation, safety-policy family, or presentation boundary; `AppleGroundedChatService` and `ScanViewModel` are the first split candidates if independent change reasons emerge. Full evidence and every hotspot are recorded in `Refactoring/phase-08/SCORECARD.md` and `Refactoring/phase-08/OWNERSHIP_AUDIT.md`.
+KISS and single responsibility are healthy, not absolute. No file owns the entire app. No Phase 10 production Worker file exceeds 190 lines or combines provider implementation with transport/security policy. The largest existing Swift files stay within one provider, AR factory, segmentation implementation, safety-policy family, or presentation boundary; `AppleGroundedChatService` and `ScanViewModel` remain first split candidates if independent change reasons emerge. Full historical hotspot evidence is in `Refactoring/phase-08/SCORECARD.md` and `Refactoring/phase-08/OWNERSHIP_AUDIT.md`; Phase 10 evidence records the gateway audit.
 
 ## 17. Replication procedure from zero
 
@@ -510,11 +527,12 @@ To reproduce behavior rather than merely copy screens:
 10. Add controlled ASR start/stop/final-send behavior and stable per-scan ElevenLabs voice playback.
 11. Add SwiftData metadata plus Documents-file image storage and coordinated deletion.
 12. Build the optional Python server, preserving its three POST contracts, auth, sanitization, curated facts and heuristic fallback.
-13. Add optional MLX VLM and BiRefNet dependencies only for the server features you need.
-14. Supply plist permissions and secret/config expansion exactly once.
-15. Recreate the shared fixtures and dependency-light pytest, Swift unit, and UI smoke gates described in `TESTING.md`.
-16. Install the development requirements and run the repository-tool tests, tracked-secret scan, correctness lint, branch-aware server coverage gate, complete iOS scheme, and unsigned Debug/Release builds.
-17. Validate on a physical device across no-key, Mac-only, Gemini-only, offline, denied-permission, segmentation-failure, high-risk and save-without-sticker cases.
+13. Recreate the provider-disabled TypeScript Worker from `Cloudflare/`: one shared contract version, exact request limits, stable errors, App Attest verifier port, atomic usage-guard port, safe event schema and fail-closed composition. Do not add provider/storage/secret bindings yet.
+14. Add optional MLX VLM and BiRefNet dependencies only for the server features you need.
+15. Supply plist permissions and secret/config expansion exactly once.
+16. Recreate the shared fixtures and dependency-light Worker, pytest, Swift unit, and UI smoke gates described in `TESTING.md`.
+17. Install the development requirements and run npm audit/type/test/dry bundles, repository-tool tests, tracked-secret scan, correctness lint, branch-aware server coverage gate, complete iOS scheme, and unsigned Debug/Release builds.
+18. Validate on a physical device across no-key, Mac-only, Gemini-only, offline, denied-permission, segmentation-failure, high-risk and save-without-sticker cases.
 
 Minimum behavioral acceptance checklist:
 
@@ -536,16 +554,16 @@ Minimum behavioral acceptance checklist:
 
 These are observations of the current implementation, not hypothetical redesign suggestions:
 
-1. Phase 8 checkpoint `f3ae3ab` and hosted Quality run `34298268174` pass. Phase 9 technically closes Gaps A/J and still needs a human checkpoint. This guide remains an interim initiative snapshot.
+1. Phase 9 checkpoint `1f67cb2` is verified. Phase 10 technically establishes the binding-free Cloudflare gateway/security foundation and awaits a human checkpoint. This guide remains an interim initiative snapshot.
 2. Gap A is closed: production uses SAM first, Vision on nil, cancellation rejects stale work, and device checks passed.
 3. The current client has remote-only Mac sticker generation. Cloud/on-device sticker fallback remains Gap C.
 4. Current TTS is direct ElevenLabs or silence. Gateway routing and Apple `AVSpeechSynthesizer` fallback remain Gap B.
 5. Collection search/filter buttons are placeholders; unused dormant search APIs were removed in Phase 7 and Gap D must implement the complete path test-first.
 6. The initial main tab is Collection; confirm whether product intent is to land on Scan.
 7. The app targets both iPhone and iPad while requesting portrait/full-screen behavior; tablet UX and the deprecated `UIRequiresFullScreen` key need review.
-8. `.github/workflows/quality.yml` defines hosted server/repository and iOS gates. Its first run passed at the Phase 8 checkpoint; Phase 9 requires a new run after its human checkpoint is pushed.
+8. `.github/workflows/quality.yml` now defines Cloudflare, server/repository and iOS gates. Phase 10 hosted execution remains required after its human checkpoint is pushed.
 9. The server uses a development-grade threaded standard-library HTTP stack and in-memory caches. Safe local structured diagnostics now exist, but it has no durable cache, rate limiting, metrics/tracing backend, TLS termination or production process manager.
-10. Direct client-side Gemini and ElevenLabs secrets are unsuitable for a broadly distributed production app.
+10. Direct client-side Gemini and ElevenLabs secrets remain unsuitable for a broadly distributed production app. The new Worker has no provider or secret binding and is not yet connected to iOS.
 11. Project/integration/testing/contributor documentation is reconciled at Phase 8. Future behavior, contract, provider-order, configuration, or ownership changes must update it in the same change.
 12. The duplicate AR factory gap is closed; the remaining 620-line face factory is focused but still large enough to monitor. Seven other Swift files exceed the 300-line soft limit and are classified in `Refactoring/phase-08/OWNERSHIP_AUDIT.md`.
 13. The repository is roughly 298 MB, dominated by about 90 MB of Core ML packages and 36 MB of USDZ assets; cloning, installed size, memory, and device performance should be monitored.
@@ -554,6 +572,8 @@ These are observations of the current implementation, not hypothetical redesign 
 16. Swift 6 migration is blocked by recorded SAM2 model/helper isolation warnings, Vision `CVPixelBuffer` Sendable/await warnings, and `AIDebugLogger` isolation warnings.
 17. The current heuristic server response uses the grammatically incorrect phrases “a object” and “as a object”; contract fixtures preserve this until a lower-priority gap test approves correction.
 18. Gap J is closed: question retrieval uses `is_safe_search_question`; the fact policy remains unchanged, safe short questions round-trip, and unsafe input stops before retrieval.
+19. Gap G remains open beyond its foundation: Phase 11 must select Qwen, add provider/iOS adapters and prove on-device fallback. No live Cloudflare inference exists.
+20. Gap H remains open for production proof: App Attest challenge issuance/Apple verification, atomic replay/quota storage, live TLS/deployment, retention/sampling and spend behavior are deliberately fail-closed rather than falsely implemented.
 
 ## 19. Verification record
 
@@ -562,13 +582,14 @@ At documentation time:
 - Xcode discovers three targets (`Kida`, `KidaTests`, `KidaUITests`) and one generated `Kida` scheme.
 - Unsigned generic-device Debug and Release builds both exit 0 using the canonical project path.
 - The Phase 9 local server gate passes 197 Python tests with 87% branch-aware `kida_server` coverage and an enforced 80% floor.
+- The Phase 10 Worker gate passes 28 tests in six Workers-runtime files, strict/no-unused TypeScript checks, npm audit with zero vulnerabilities, and binding-free local/preview/production dry bundles at 13.66 KiB raw/3.78 KiB gzip.
 - The complete iOS scheme passes 153 declared tests: 151 Swift tests and two XCUITest journeys, with zero failures or skips and parallel testing disabled.
 - Final Phase 8 gates emit the carried `UIRequiresFullScreen` deprecation, SAM/Vision/logger concurrency warnings, run-destination diagnostic, and non-failing LLDB debugger-store diagnostic. None is suppressed.
 - Phase 5 establishes one canonical AR production path, reduces `ScanView` from 711 to 216 lines, moves collection repository construction to `CollectionScene`, and adds deterministic Debug-only UI smoke composition.
 - Phase 6 establishes a 3,257-line Python package with no internal import cycle or package-to-legacy dependency. The HTTP handler is 127 lines, composition is 203 lines, and no package file exceeds 248 lines. Twelve top-level compatibility modules remain intentionally because tests, launchers, commands, or documented imports still exercise them.
 - Phase 7 removes confirmed-unused Swift declarations and internal persistence APIs, the dormant persona factory, obsolete commented implementation, unreferenced image sets, stale plist keys, unused Python test imports, tracked Xcode-user files, and local generated artifacts. Phase 9 Periphery output contains only 10 previously classified synthesized/assign-only false positives; the former dormant Gap A segmenters are now live. High-confidence Vulture remains empty.
 - Phase 8 physically aligns all client and test ownership, and its fresh audit finds zero unclassified confirmed-unused artifact. 75/83 Swift production files and all 30 package Python files meet the 300-line soft limit.
-- Seven repository-tool tests, the tracked-secret scan, correctness-focused Ruff rules (`E4`, `E7`, `E9`, `F`), whitespace check, empty index, and single-worktree lock pass. Broader Ruff style modernization remains outside this gap phase.
+- Eleven repository-tool tests, the tracked-secret scan, correctness-focused Ruff rules (`E4`, `E7`, `E9`, `F`), whitespace check, empty index, and single-worktree lock pass. Broader Ruff style modernization remains outside this gap phase.
 - Repository disk usage is about 298 MB; bundled SAM model content is about 90 MB and AR USDZ models about 36 MB.
 - The structured Python suite collects without Pillow or ML dependencies because Pillow is imported only at the image-processing boundary; follow `TESTING.md` using `Server/requirements-dev.txt`.
 

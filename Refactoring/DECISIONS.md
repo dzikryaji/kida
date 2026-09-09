@@ -208,3 +208,30 @@ Record decisions that change direction, scope, contracts, persistence, supported
 - Evidence: 197 server tests pass with 87% branch coverage; Ruff, seven repository-tool tests, tracked-secret scan, 151 Swift tests, two UI journeys, final unsigned Debug/Release builds, normal/forced-Vision physical checks, cancellation, restored normal scan, architecture reconciliation, and unused-code audits pass. Periphery no longer reports the formerly dormant Gap A segmenters.
 - Consequence: Phase 9 awaits maintainer review and checkpoint. Recommended commit: `fix: close safety and segmentation fallback gaps`. Phase 10 remains locked.
 - Authorization boundary: Codex did not stage, commit, or push. No Phase 10 implementation is authorized by this record.
+
+## D-0024 — Accept Phase 9 checkpoint and authorize Phase 10
+
+- Date: 2026-09-09
+- Status: Accepted
+- Decision: Accept human checkpoint `1f67cb244083e6a473ec8ee5a4872e13dd45fe07` (`fix: close safety and segmentation fallback gaps`) and activate Phase 10 only at P10-T01.
+- Evidence: checkpoint is `HEAD` and `origin/refactor`, authored and committed by Dzikry Aji Santoso; its 26-file scope matches Phase 9 implementation, tests, evidence, architecture reconciliation, and prior checkpoint records. Worktree and index are clean; exactly one worktree exists.
+- Consequence: Phase 9 is Complete. Phase 10 may establish a provider-disabled Cloudflare gateway/security boundary strictly through P10-T01–P10-T09. Phase 11 remains locked.
+- Authorization boundary: this authorizes Phase 10 TDD implementation, not staging, committing, pushing, live deployment, paid-service selection, or provider enablement by Codex.
+
+## D-0025 — Select a provider-disabled Cloudflare Worker toolchain
+
+- Date: 2026-09-09
+- Status: Accepted for Phase 10
+- Decision: Build the gateway in an isolated `Cloudflare/` TypeScript ES-module project using npm lockfile, Wrangler configuration, Web-standard APIs and `@cloudflare/vitest-plugin`. Begin with no runtime dependencies, provider bindings, real secrets, remote content storage or live deployment. Use Node 22 LTS in CI, compatibility date `2026-09-09`, an explicit CPU ceiling and disabled remote observability.
+- Evidence: current official Cloudflare pricing, limits, data-usage, configuration, testing, logging, Images, rate-limiting, Durable Objects and billing documentation plus Apple App Attest validation guidance are recorded in `Refactoring/phase-10/EVIDENCE.md`. The design can be built and tested locally without paid services or child content.
+- Consequence: P10-T02 may bootstrap only the deterministic local harness. App Attest replay state and exact daily quota state remain bounded decisions for P10-T05/P10-T06. Qwen/license/pricing/data-path selection remains Phase 11 work.
+- Authorization boundary: no paid plan, provider enablement, production secret, content retention, live deployment, staging, commit or push is authorized.
+
+## D-0026 — Close Phase 10 technically and retain production/checkpoint gates
+
+- Date: 2026-09-09
+- Status: Recorded
+- Decision: Treat P10-T01 through P10-T09 as technically complete after the binding-free gateway, contract, validation, identity, usage, observability, environment, rollback, dependency, unused-code and full regression gates. Do not authorize Phase 11 until a human Phase 10 commit is pushed and its hosted Quality run is verified.
+- Evidence: 28 Worker tests, strict/no-unused TypeScript, zero npm audit vulnerabilities, three binding-free dry bundles, 197 server tests at 87% branch-aware coverage, Ruff, 11 repository tests, secret scan, 151 Swift tests, two UI journeys and unsigned Debug/Release builds pass. `Refactoring/phase-10/EVIDENCE.md` and `SUMMARY.md` record exact outcomes and limitations.
+- Consequence: Gap G's gateway foundation and Gap H's fail-closed security foundation are technically established. No provider, live App Attest verifier, durable replay/quota state, deployment or iOS integration is claimed; those remain later-phase work. Recommended human commit: `feat: establish secure Cloudflare gateway boundary`.
+- Authorization boundary: Codex did not stage, commit, push, deploy, provision, enable a paid service/provider, or use real credentials/content. Phase 11 remains locked.

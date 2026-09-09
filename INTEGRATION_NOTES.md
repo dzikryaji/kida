@@ -35,6 +35,12 @@ The iOS client uses:
 
 Protected routes accept the configured bearer or `X-Kida-Token` value. With no token configured, local prototype routes remain open. Shared request/response examples live in `Contracts/Fixtures`; server setup lives in `Server/README.md`.
 
+## Cloudflare gateway foundation
+
+`Cloudflare/` is currently isolated from iOS and the Python server. It exposes a versioned `/v1/object/understand` boundary for synthetic/local testing, but default identity and usage-policy implementations fail closed and provider dispatch is disabled. Local, preview, and production dry bundles have no provider, secret, storage, service, or observability binding.
+
+The boundary order is method/path/media/body/schema validation → App-Attest-shaped identity verification → usage/spend guard → provider dispatch → response validation. Errors preserve the legacy string `error` field and add stable `code`, `retryable`, and `contractVersion` metadata plus `Kida-Contract-Version`. Phase 11 must add Qwen and iOS adapters without bypassing these gates. Production challenge issuance, Apple verification, atomic replay/quota storage, and real deployment remain intentionally incomplete.
+
 ## Explicitly unwired gaps
 
 - no `AVSpeechSynthesizer` fallback exists; Apple TTS is Gap B.

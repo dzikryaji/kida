@@ -2,7 +2,7 @@
 
 ## Phase status
 
-- Status: Technical work complete; awaiting human checkpoint.
+- Status: Complete; human checkpoint verified.
 - Closes: Gap A and Gap J.
 - Goal: fix the known question-policy mismatch and activate the existing SAM-to-Vision fallback without changing public payloads or scan orchestration.
 - Prerequisites: verified human Phase 8 checkpoint, recorded first hosted CI result, clean sequential lock, and `STATE.md` authorization for P9-T01.
@@ -18,7 +18,7 @@
 - [x] Update nearby documentation, `EVIDENCE.md`, `SUMMARY.md`, gap status, plan-versus-reality review, risks and rollback notes.
 - [x] Reach zero unexplained new analyzer or unused-artifact finding.
 - [x] Recommend stated human commit; do not stage or commit.
-- [ ] Verify human checkpoint before authorizing next phase.
+- [x] Verify human checkpoint before authorizing next phase.
 
 ## Scope
 

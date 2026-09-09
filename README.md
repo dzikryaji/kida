@@ -10,7 +10,8 @@ Kida is an iOS prototype that turns a camera-selected object into an AR characte
 - AR, segmentation, intelligence, conversation, audio, image, persistence, sticker, and networking adapters: `Kida/Infrastructure/`
 - asset catalog, USDZ accessories, and SAM Core ML packages: `Kida/Resources/`
 - local Python VLM/RAG/sticker server: `Server/`
-- shared client/server JSON contracts: `Contracts/Fixtures/`
+- provider-disabled Cloudflare gateway foundation: `Cloudflare/`
+- shared version metadata and client/server/gateway JSON fixtures: `Contracts/`
 
 The Xcode project uses filesystem-synchronized groups. Files under `Kida`, `KidaTests`, `KidaUITests`, and `Contracts` are discovered from disk without manually adding each nested file to the project.
 
@@ -19,6 +20,7 @@ The Xcode project uses filesystem-synchronized groups. Files under `Kida`, `Kida
 - macOS with Xcode 26.5 or a compatible installed SDK/runtime
 - iOS 26.5 deployment target as currently configured
 - Python 3.9 or newer for the local server and server tests
+- Node.js 22 LTS and npm for Cloudflare gateway tests/dry bundles
 - a physical iPhone for camera, AR, speech, audio, on-device model, and local-network checks
 
 ## First setup
@@ -31,9 +33,11 @@ The Xcode project uses filesystem-synchronized groups. Files under `Kida`, `Kida
 
 Missing visual-provider configuration does not prevent app launch. Scan resolution falls back to the generic `object` path and local facts. Current provider order is Mac VLM, then Gemini. Current segmentation composition uses `HybridObjectSegmenter`: SAM 2 runs first and Vision foreground segmentation runs once when SAM returns no mask. Current sticker generation uses the Mac endpoint only; no on-device sticker fallback is wired. Current speech output uses ElevenLabs when configured; no `AVSpeechSynthesizer` fallback is wired.
 
+`Cloudflare/` is a tested security foundation, not a live provider. It is not deployed or connected to iOS. Protected routes require injected identity and atomic usage-policy implementations; default composition fails closed. All three Worker environments have no provider, secret, storage, or observability binding.
+
 ## Verify
 
-Run the commands in `TESTING.md`. The deterministic gate covers 197 Python tests, 151 Swift tests, two UI smoke journeys, unsigned Debug/Release builds, linting, tracked-secret scanning, and shared contracts. Physical-device behavior remains a separate gate.
+Run the commands in `TESTING.md`. The deterministic gate covers 28 Worker tests, 197 Python tests, 151 Swift tests, two UI smoke journeys, unsigned Debug/Release builds, linting, tracked-secret scanning, and shared contracts. Physical-device behavior remains a separate gate.
 
 ## Architecture and contribution
 
@@ -45,4 +49,4 @@ Run the commands in `TESTING.md`. The deterministic gate covers 197 Python tests
 
 ## Known limitations
 
-Major known gaps remain tracked in `REFACTORING_TDD_PLAN.md`: Apple TTS fallback, cloud/on-device sticker fallback, collection search/filter, initial-tab intent, iPad/orientation policy, production API-key proxy, server production hardening, and accessibility/localization. Phase 9 closed SAM-to-Vision composition and separate short-question validation test-first.
+Major known gaps remain tracked in `REFACTORING_TDD_PLAN.md`: Cloudflare Qwen/iOS integration and production App Attest/durable quota state, Apple TTS fallback, cloud/on-device sticker fallback, collection search/filter, initial-tab intent, iPad/orientation policy, legacy-server disposition, and accessibility/localization. Phase 10 establishes the provider-disabled gateway boundary only.

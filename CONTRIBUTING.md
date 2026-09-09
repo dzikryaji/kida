@@ -17,6 +17,8 @@ This repository contains an iOS client, a dependency-light Python server, option
 - `Kida/Infrastructure` owns Apple frameworks, HTTP/provider adapters, persistence, and external effects.
 - `Kida/Resources` owns bundle assets/models without changing their runtime lookup names.
 - `Server/kida_server` separates API transport, application services, domain logic, adapters, configuration, and observability.
+- `Cloudflare/src` owns only the provider-neutral gateway boundary: contracts, transport, identity/usage ports, stable errors and safe event schema. Provider adapters must stay separate and default composition must remain fail closed until explicitly enabled.
+- `Contracts` is the authoritative cross-runtime version/fixture source. Do not copy payload fixtures into a client or server tree.
 - `Contracts/Fixtures` is the executable client/server JSON boundary.
 
 Keep views declarative, view models focused on presentation state and intents, coordinators/use cases focused on one workflow, and infrastructure behind injected protocols. Do not add a design pattern or abstraction without a concrete behavior, caller, or test seam. Prefer the smallest readable change.

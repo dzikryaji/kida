@@ -12,6 +12,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  cloudflare-gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Cloudflare/package-lock.json
+      - name: Install locked gateway tools
+        run: npm ci --prefix Cloudflare
+      - name: Type-check gateway
+        run: npm run typecheck --prefix Cloudflare
+      - name: Test gateway in Workers runtime
+        run: npm test --prefix Cloudflare
+      - name: Validate provider-disabled Worker bundle
+        run: npm run deploy:dry --prefix Cloudflare
+      - name: Validate provider-disabled preview bundle
+        run: npm run deploy:dry:preview --prefix Cloudflare
+      - name: Validate provider-disabled production bundle
+        run: npm run deploy:dry:production --prefix Cloudflare
+
   server-and-repository:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -1,0 +1,23 @@
+{
+  "name": "kida-cloudflare-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "deploy:dry": "wrangler deploy --dry-run --env=\"\"",
+    "deploy:dry:preview": "wrangler deploy --dry-run --env preview",
+    "deploy:dry:production": "wrangler deploy --dry-run --env production"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.1.6",
+    "@types/node": "^26.5.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.11",
+    "wrangler": "^4.130.0"
+  },
+  "overrides": {
+    "sharp": "0.35.4"
+  }
+}

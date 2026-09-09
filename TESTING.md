@@ -6,7 +6,22 @@ Run commands from repository root. Tests use fakes and shared fixtures; they do 
 
 - macOS with Xcode and an installed iOS Simulator runtime
 - Python 3.9 or newer
+- Node.js 22 LTS with npm
 - exact project path `kida.xcodeproj`
+
+## Cloudflare gateway gates
+
+```sh
+npm ci --prefix Cloudflare
+npm run typecheck --prefix Cloudflare
+npm test --prefix Cloudflare
+npm audit --audit-level=high --prefix Cloudflare
+npm run deploy:dry --prefix Cloudflare
+npm run deploy:dry:preview --prefix Cloudflare
+npm run deploy:dry:production --prefix Cloudflare
+```
+
+Expected current baseline: 28 tests in six files, zero audit vulnerability at high-or-greater threshold, and three 13.66 KiB raw/3.78 KiB gzip dry bundles reporting `No bindings found`. Tests use the local Workers runtime and synthetic fixtures; no Cloudflare account, credentials, provider, storage, inference, or live deployment is required.
 
 ## Server environment and gates
 
@@ -28,11 +43,11 @@ The Ruff gate covers import/runtime correctness (`E4`, `E7`, `E9`, and `F`); bro
 .venv-test/bin/python Tools/check_tracked_secrets.py
 ```
 
-The tool suite also tests compatible-simulator selection. Secret discovery scans only tracked and untracked nonignored files returned by Git; it does not inspect ignored local secret files.
+The 11-test tool suite also tests compatible-simulator selection and provider-disabled Cloudflare configuration. Secret discovery scans only tracked and untracked nonignored files returned by Git; it does not inspect ignored local secret files.
 
 ## Hosted CI
 
-`.github/workflows/quality.yml` runs the repository/server gates on Ubuntu and the complete iOS scheme plus unsigned Debug/Release builds on macOS. The iOS job copies the safe empty configuration template and dynamically selects the newest available iPhone simulator meeting the iOS 26.5 deployment target.
+`.github/workflows/quality.yml` runs the locked Cloudflare test/type/dry-bundle job and repository/server gates on Ubuntu, plus the complete iOS scheme and unsigned Debug/Release builds on macOS. The iOS job copies the safe empty configuration template and dynamically selects the newest available iPhone simulator meeting the iOS 26.5 deployment target.
 
 ## Choose simulator
 

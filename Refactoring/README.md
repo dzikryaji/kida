@@ -7,19 +7,19 @@ This directory records execution of `REFACTORING_TDD_PLAN.md`. The plan remains 
 - Authoritative branch: `refactor`
 - Execution state: [STATE.md](STATE.md)
 - Cross-phase decisions: [DECISIONS.md](DECISIONS.md)
-- Active phase tasks: [phase-09/TASKS.md](phase-09/TASKS.md)
-- Active phase evidence: [phase-09/EVIDENCE.md](phase-09/EVIDENCE.md)
-- Latest technical phase summary: [phase-09/SUMMARY.md](phase-09/SUMMARY.md)
+- Active phase tasks: [phase-10/TASKS.md](phase-10/TASKS.md)
+- Active phase evidence: [phase-10/EVIDENCE.md](phase-10/EVIDENCE.md)
+- Latest technical phase summary: [phase-10/SUMMARY.md](phase-10/SUMMARY.md)
 - Phase 0 read-only inventory: [phase-00/INVENTORY.md](phase-00/INVENTORY.md)
-- Last checkpoint-complete phase summary: [phase-08/SUMMARY.md](phase-08/SUMMARY.md)
-- Phase 8 checkpoint `f3ae3ab` and hosted Quality run `34298268174` are verified. Phase 9 is technically complete and awaits its human checkpoint on `refactor`.
+- Last checkpoint-complete phase summary: [phase-09/SUMMARY.md](phase-09/SUMMARY.md)
+- Phase 9 checkpoint `1f67cb2` is verified on `refactor`. Phase 10 is technically complete and awaits its human checkpoint plus hosted Quality result.
 
 ## Pending post-Phase-8 roadmap
 
-These records define sequential work. Phase 9 is technically complete; Phase 10 remains locked until the Phase 9 checkpoint is verified.
+These records define sequential work. Phase 9 is checkpoint-complete; Phase 10 awaits checkpoint verification. Phase 11 remains locked.
 
-- [Phase 9](phase-09/TASKS.md): technically complete — Gaps A/J closed; checkpoint pending.
-- [Phase 10](phase-10/TASKS.md): Cloudflare gateway foundation and security boundary — Gaps G/H foundation.
+- [Phase 9](phase-09/TASKS.md): complete — Gaps A/J closed; checkpoint `1f67cb2` verified.
+- [Phase 10](phase-10/TASKS.md): technically complete; checkpoint pending — Gaps G/H foundation.
 - [Phase 11](phase-11/TASKS.md): Cloudflare Qwen primary and on-device understanding fallback — Gap G.
 - [Phase 12](phase-12/TASKS.md): ElevenLabs gateway and Apple TTS fallback — Gap B.
 - [Phase 13](phase-13/TASKS.md): Cloudflare foreground segmentation and SAM/Vision sticker fallback — Gap C.
